@@ -1,1 +1,8 @@
-Firebase project: not made yet.
+Firebase project: alaudi-app (number 841982927863), created 2026-12-18. Free plan. Analytics off, Gemini off.
+Auth: Google + Apple enabled (public name «الشيخ موفق العودي», support email the developer's).
+Firestore: (default), nam5, rules from firebase/firestore.rules published 2026-12-18.
+web appId 1:841982927863:web:7b4f79ccd28af75aa284f2
+ios appId 1:841982927863:ios:a452cd459166ba1ea284f2  bundle com.abualathari.alaudi
+android appId 1:841982927863:android:a7bcaed6c38e54a4a284f2  package com.abualathari.alaudi
+Still to do: the Android signing key's SHA-1 in the Android app's settings (Google sign-in on Android needs it);
+the codes of the supervisors in secret/codes (set by the developer from his panel).
