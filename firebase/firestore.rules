@@ -70,7 +70,7 @@ service cloud.firestore {
       allow list: if general();
       allow create: if dev()
                     || (general() && request.resource.data.role == 'adm')
-                    || (me(uid) && request.resource.data.role == 'gen' && request.resource.data.code == codes().gen);
+                    || (me(uid) && request.resource.data.role == 'gen' && request.resource.data.code == codes().gen)
                     || (me(uid) && inviteOk(request.resource.data.invite, request.resource.data.role));
       allow update: if dev();
       allow delete: if dev() || me(uid) || (general() && resource.data.role != 'gen');
