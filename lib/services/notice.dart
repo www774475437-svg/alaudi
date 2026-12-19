@@ -12,7 +12,8 @@ class Notice extends ChangeNotifier {
   static final Notice I = Notice._();
   String text = '';
   int stamp = 0;
-  bool forumOpen = true;
+  /// Hidden until the developer opens it from his panel.
+  bool forumOpen = false;
 
   /// The copy installed from a file, outside the stores: the developer may stop it and send its people to the store.
   bool apkStop = false;
@@ -34,7 +35,7 @@ class Notice extends ChangeNotifier {
       final m = d.data() ?? const {};
       text = '${m['text'] ?? ''}';
       stamp = (m['stamp'] as num?)?.toInt() ?? 0;
-      forumOpen = m['forum'] != false;
+      forumOpen = m['forum'] == true;
       apkStop = m['apkStop'] == true;
       apkPlay = '${m['apkPlay'] ?? ''}';
       p.setString('notice_text', text);

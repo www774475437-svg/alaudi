@@ -322,7 +322,7 @@ class _ForumDoor extends StatelessWidget {
         listenable: Listenable.merge([Notice.I, Account.I]),
         builder: (context, _) {
           final open = Notice.I.forumOpen;
-          if (!open && !Account.I.isStaff) return const SizedBox.shrink();
+          if (!open && !Account.I.isDev) return const SizedBox.shrink();
           return Stack(clipBehavior: Clip.none, children: [
             GlassCircle(CupertinoIcons.chat_bubble_2_fill, size: 46, color: open ? kRed : mutedOf(context), tip: 'المنتدى', onTap: () => pushOver(context, const ForumPage())),
             if (open)

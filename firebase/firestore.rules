@@ -56,7 +56,7 @@ service cloud.firestore {
       allow create: if signed() && request.resource.data.uid == request.auth.uid && text(request.resource.data.t, 1500)
                     && text(request.resource.data.n, 40)
                     && (request.resource.data.r == '' || staff())
-                    && (get(/databases/$(database)/documents/meta/notice).data.get('forum', true) != false || staff());
+                    && (get(/databases/$(database)/documents/meta/notice).data.get('forum', false) == true || staff());
       allow delete: if staff() || (signed() && resource.data.uid == request.auth.uid);
     }
     match /forum_reports/{id} {

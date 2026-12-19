@@ -190,7 +190,8 @@ class _DevPanelState extends State<DevPanel> {
               listenable: Notice.I,
               builder: (context, _) => GroupTile(
                 icon: CupertinoIcons.chat_bubble_2_fill,
-                title: 'المنتدى مفتوح للمتابعين',
+                title: 'إظهار المنتدى',
+                subtitle: 'مخفي حتى تُظهره',
                 trailing: Switch(
                   value: Notice.I.forumOpen,
                   onChanged: (v) async {

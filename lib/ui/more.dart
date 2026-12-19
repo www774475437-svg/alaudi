@@ -136,7 +136,7 @@ class _MoreTabState extends State<MoreTab> {
                   if (context.mounted) pushOver(context, ChatPage(uid: Account.I.uid, title: 'مراسلة الإدارة', asStaff: false));
                 },
               ),
-              if (Notice.I.forumOpen || a.isStaff)
+              if (Notice.I.forumOpen || a.isDev)
                 GroupTile(
                   icon: CupertinoIcons.chat_bubble_2_fill,
                   title: 'المنتدى',
