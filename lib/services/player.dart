@@ -5,6 +5,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
 import '../data/api.dart';
+import 'downloads.dart';
 import 'store.dart';
 
 /// The one player of the app: a series is given to it with the lesson to begin from, and the
@@ -33,7 +34,7 @@ class Player extends ChangeNotifier {
   String titleOf(Lesson l) {
     final s = series;
     if (s == null) return l.title.isEmpty ? 'درس' : l.title;
-    return l.number != null ? '${s.name} - الدرس ${l.number}' : (l.title.isEmpty ? s.name : l.title);
+    return l.number != null ? '${s.name} - ${l.label(s.name)}' : (l.title.isEmpty ? s.name : l.title);
   }
 
   void _start() {
@@ -79,14 +80,14 @@ class Player extends ChangeNotifier {
   }
 
   void _failed() {
-    problem = 'تعذّر تشغيل هذا الدرس. يمكنك فتحه في تيليجرام.';
+    problem = 'تعذّر تشغيل هذا الدرس الآن. جرّب درسًا آخر أو عُد إليه بعد قليل.';
     waiting = false;
     playing = false;
     notifyListeners();
   }
 
   /// Plays [all] beginning from the lesson at [at]; only the lessons that can be played are queued.
-  Future<void> open(Series s, List<Lesson> all, Lesson first, {bool resume = true}) async {
+  Future<void> open(Series s, List<Lesson> all, Lesson first, {bool resume = true, int? at0}) async {
     _start();
     final list = all.where((l) => l.playable).toList();
     final at = list.indexWhere((l) => l.src == first.src);
@@ -100,12 +101,12 @@ class Player extends ChangeNotifier {
     duration = Duration.zero;
     _kept = 0;
     notifyListeners();
-    final from = resume && !Store.I.heard.contains(first.src) ? (Store.I.places[first.src] ?? 0) : 0;
+    final from = at0 != null ? at0 + 3 : (resume && !Store.I.heard.contains(first.src) ? (Store.I.places[first.src] ?? 0) : 0);
     try {
       await _p.setAudioSources(
         [
           for (final l in list)
-            AudioSource.uri(Uri.parse(l.audioUrl),
+            AudioSource.uri(Downloads.I.pathOf(l.src) != null ? Uri.file(Downloads.I.pathOf(l.src)!) : Uri.parse(l.audioUrl),
                 tag: MediaItem(id: '${l.src}', title: titleOf(l), album: s.name, artist: kSheikh))
         ],
         initialIndex: at,

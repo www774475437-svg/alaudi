@@ -1,10 +1,13 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:http/http.dart' as http;
+import 'package:share_plus/share_plus.dart';
 
 import '../data/api.dart';
 import '../services/account.dart';
@@ -30,8 +33,10 @@ Future<void> joinStaff(BuildContext context) async {
     toast(context, 'أنت من المشرفين.');
     return;
   }
-  final code = await askText(context, 'رمز الإشراف', hint: 'الرمز الذي أعطتك الإدارة', type: TextInputType.number);
+  final code = await askText(context, 'رمز الإشراف أو رابطه', hint: 'الرمز أو رابط الإشراف الذي أعطتك الإدارة');
   if (code == null || code.isEmpty || !context.mounted) return;
+  final link = inviteOf(code);
+  if (link != null) return useInvite(context, link);
   try {
     await a.db.collection('staff').doc(a.uid).set({'role': 'gen', 'name': a.name, 'email': a.email, 'code': code, 'at': FieldValue.serverTimestamp()});
     if (context.mounted) toast(context, 'صرت مشرفًا عامًّا');
@@ -42,6 +47,155 @@ Future<void> joinStaff(BuildContext context) async {
     if (context.mounted) toast(context, 'وصل طلبك إلى المطوّر، وتصير مشرفًا حين يقبله.');
   } catch (_) {
     if (context.mounted) toast(context, 'الرمز غير صحيح.', bad: true);
+  }
+}
+
+/// The website of the app: a one-time supervisor link opens here, and works the same in the app.
+const kSiteUrl = 'https://www774475437-svg.github.io/alaudi/';
+
+/// The token of a one-time supervisor link, from the link itself or from the token alone.
+String? inviteOf(String text) {
+  final t = text.trim();
+  final m = RegExp(r'join=([A-Za-z0-9]{20,40})').firstMatch(t);
+  if (m != null) return m.group(1);
+  return RegExp(r'^[A-Za-z0-9]{20,40}$').hasMatch(t) ? t : null;
+}
+
+/// The developer makes a link: whoever opens it first and signs in becomes a supervisor, then the
+/// link stops. It also stops after two days if nobody used it.
+Future<void> makeInvite(BuildContext context) async {
+  final role = await showDialog<String>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: const Text('رابط إشراف لمرة واحدة', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+      children: [
+        SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'adm'), child: const Padding(padding: EdgeInsets.all(6), child: Text('مشرف', style: TextStyle(fontSize: 16)))),
+        SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'gen'), child: const Padding(padding: EdgeInsets.all(6), child: Text('مشرف عام', style: TextStyle(fontSize: 16)))),
+      ],
+    ),
+  );
+  if (role == null || !context.mounted) return;
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  final r = Random.secure();
+  final token = List.generate(28, (_) => abc[r.nextInt(abc.length)]).join();
+  final a = Account.I;
+  try {
+    await a.db.collection('invites').doc(token).set({
+      'role': role,
+      'used': false,
+      'by': a.uid,
+      'at': FieldValue.serverTimestamp(),
+      'exp': Timestamp.fromDate(DateTime.now().add(const Duration(days: 2))),
+    });
+  } catch (_) {
+    if (context.mounted) toast(context, 'تعذّر إنشاء الرابط.', bad: true);
+    return;
+  }
+  staffLog('رابط إشراف', role == 'gen' ? 'مشرف عام' : 'مشرف');
+  final url = '$kSiteUrl?join=$token';
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('الرابط جاهز', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('من يفتحه أولًا ويسجّل دخوله يصير ${role == 'gen' ? 'مشرفًا عامًّا' : 'مشرفًا'}، ثم يتعطّل الرابط. ويتعطّل بعد يومين إن لم يُستعمل.', style: const TextStyle(fontSize: 14.5, height: 1.6)),
+        const SizedBox(height: 12),
+        SelectableText(url, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 12.5)),
+      ]),
+      actions: [
+        TextButton(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: url));
+              toast(ctx, 'نُسخ الرابط');
+            },
+            child: const Text('نسخ')),
+        TextButton(onPressed: () => Share.share(url), child: const Text('مشاركة', style: TextStyle(fontWeight: FontWeight.w700))),
+      ],
+    ),
+  );
+}
+
+/// Opening a one-time supervisor link: he signs in, and the link is used up in the same step.
+Future<void> useInvite(BuildContext context, String token) async {
+  if (!await ensureAccount(context, why: 'سجّل الدخول لتصير مشرفًا بهذا الرابط.')) return;
+  if (!context.mounted) return;
+  final a = Account.I;
+  if (a.isStaff) {
+    toast(context, 'أنت من المشرفين.');
+    return;
+  }
+  final ref = a.db.collection('invites').doc(token);
+  Map<String, dynamic>? d;
+  try {
+    d = (await ref.get()).data();
+  } catch (_) {}
+  if (!context.mounted) return;
+  final exp = d?['exp'];
+  if (d == null || d['used'] == true || (exp is Timestamp && exp.toDate().isBefore(DateTime.now()))) {
+    toast(context, 'هذا الرابط مستعمل أو منتهٍ. اطلب رابطًا جديدًا من المطوّر.', bad: true);
+    return;
+  }
+  final role = d['role'] == 'gen' ? 'gen' : 'adm';
+  if (!await confirm(context, 'دعوة للإشراف', 'تصير ${role == 'gen' ? 'مشرفًا عامًّا' : 'مشرفًا'} في التطبيق بحسابك «${a.name}». ويتعطّل الرابط بعدك.', yes: 'قبول')) return;
+  try {
+    final b = a.db.batch();
+    b.set(a.db.collection('staff').doc(a.uid), {'role': role, 'name': a.name, 'email': a.email, 'invite': token, 'at': FieldValue.serverTimestamp()});
+    b.update(ref, {'used': true, 'usedBy': a.uid, 'usedAt': FieldValue.serverTimestamp()});
+    await b.commit();
+    staffLog('دخل برابط إشراف', role == 'gen' ? 'مشرف عام' : 'مشرف');
+    if (context.mounted) toast(context, role == 'gen' ? 'صرت مشرفًا عامًّا' : 'صرت مشرفًا');
+  } catch (_) {
+    if (context.mounted) toast(context, 'تعذّر قبول الرابط. ربما استُعمل الآن أو انتهى.', bad: true);
+  }
+}
+
+/// The links the developer made, used or waiting, with a way to stop one before it is used.
+class InvitesPage extends StatelessWidget {
+  const InvitesPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = Account.I;
+    return Scaffold(
+      appBar: AppBar(title: const Text('روابط الإشراف')),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: a.db.collection('invites').orderBy('at', descending: true).limit(50).snapshots(),
+        builder: (context, snap) {
+          final docs = snap.data?.docs ?? [];
+          if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+          if (docs.isEmpty) return const Nothing(CupertinoIcons.link, 'لم تنشئ رابطًا بعد.');
+          return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+            GroupCard(children: [
+              for (final d in docs)
+                Builder(builder: (context) {
+                  final m = d.data();
+                  final exp = m['exp'];
+                  final over = exp is Timestamp && exp.toDate().isBefore(DateTime.now());
+                  final state = m['used'] == true ? 'استُعمل' : (over ? 'انتهى' : 'ينتظر');
+                  return GroupTile(
+                    icon: m['used'] == true ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.link,
+                    title: '${m['role'] == 'gen' ? 'مشرف عام' : 'مشرف'} · $state',
+                    subtitle: '${d.id.substring(0, 6)}…',
+                    trailing: m['used'] == true
+                        ? null
+                        : IconButton(
+                            icon: const Icon(CupertinoIcons.trash, size: 20),
+                            onPressed: () async {
+                              if (!await confirm(context, 'حذف الرابط', 'يتعطّل هذا الرابط فلا يدخل به أحد.', yes: 'احذف', danger: true)) return;
+                              try {
+                                await d.reference.delete();
+                              } catch (_) {
+                                if (context.mounted) toast(context, 'تعذّر الحذف.', bad: true);
+                              }
+                            }),
+                  );
+                }),
+            ]),
+          ]);
+        },
+      ),
+    );
   }
 }
 
@@ -146,8 +300,43 @@ class StaffPage extends StatelessWidget {
                         Text('${d.data()['name'] ?? ''}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
                         Text('${d.data()['role'] == 'gen' ? 'مشرف عام' : 'مشرف'} · ${d.data()['email'] ?? ''}',
                             maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: mutedOf(context))),
+                        if (d.data()['live'] == true)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Row(children: [
+                              const Icon(CupertinoIcons.dot_radiowaves_left_right, size: 13, color: kRed),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text('يبث${'${d.data()['liveAs'] ?? ''}'.isEmpty ? '' : ' باسم: ${d.data()['liveAs']}'}',
+                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: kRed, fontWeight: FontWeight.w700)),
+                              ),
+                            ]),
+                          ),
                       ]),
                     ),
+                    if (a.isDev)
+                      IconButton(
+                        icon: Icon(d.data()['live'] == true ? CupertinoIcons.mic_fill : CupertinoIcons.mic_slash, color: d.data()['live'] == true ? kRed : mutedOf(context)),
+                        tooltip: 'إذن البث',
+                        onPressed: () async {
+                          final on = d.data()['live'] == true;
+                          if (on) {
+                            if (!await confirm(context, 'إيقاف إذن البث', 'لن يستطيع «${d.data()['name']}» بدء بث بعد الآن.', yes: 'أوقف', danger: true)) return;
+                            await d.reference.update({'live': false});
+                            staffLog('إيقاف إذن البث', '${d.data()['name']}');
+                            return;
+                          }
+                          final as = await askText(context, 'اسم الشيخ الذي يظهر على بثوثه', initial: '${d.data()['liveAs'] ?? d.data()['name'] ?? ''}', hint: 'مثل: الشيخ فلان بن فلان');
+                          if (as == null || !context.mounted) return;
+                          try {
+                            await d.reference.update({'live': true, 'liveAs': as.trim()});
+                            staffLog('إذن البث', '${d.data()['name']} · ${as.trim()}');
+                            if (context.mounted) toast(context, 'صار يستطيع البث من خانة «البث».');
+                          } catch (_) {
+                            if (context.mounted) toast(context, 'تعذّر الحفظ.', bad: true);
+                          }
+                        },
+                      ),
                     if (a.isDev || d.data()['role'] != 'gen')
                       IconButton(
                         icon: const Icon(CupertinoIcons.minus_circle, color: kRed),

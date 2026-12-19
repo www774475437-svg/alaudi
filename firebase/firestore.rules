@@ -8,6 +8,13 @@ service cloud.firestore {
     function staff() { return dev() || (signed() && exists(staffPath())); }
     function general() { return dev() || (signed() && exists(staffPath()) && get(staffPath()).data.role == 'gen'); }
     function codes() { return get(/databases/$(database)/documents/secret/codes).data; }
+    // a one-time supervisor link made by the developer: unused, not past its day, and used up in the same step
+    function invitePath(t) { return /databases/$(database)/documents/invites/$(t); }
+    function inviteOk(t, role) {
+      return t is string && exists(invitePath(t)) && get(invitePath(t)).data.used == false
+        && request.time < get(invitePath(t)).data.exp && get(invitePath(t)).data.role == role
+        && getAfter(invitePath(t)).data.usedBy == request.auth.uid;
+    }
     function text(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
 
     // each listener's record: his name only
@@ -64,9 +71,20 @@ service cloud.firestore {
       allow create: if dev()
                     || (general() && request.resource.data.role == 'adm')
                     || (me(uid) && request.resource.data.role == 'gen' && request.resource.data.code == codes().gen);
+                    || (me(uid) && inviteOk(request.resource.data.invite, request.resource.data.role));
       allow update: if dev();
       allow delete: if dev() || me(uid) || (general() && resource.data.role != 'gen');
     }
+    // the one-time supervisor links: the developer makes and lists them; one who holds the link uses it once
+    match /invites/{t} {
+      allow get: if signed();
+      allow list, create, delete: if dev();
+      allow update: if signed() && resource.data.used == false && request.time < resource.data.exp
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedBy', 'usedAt'])
+                    && request.resource.data.used == true && request.resource.data.usedBy == request.auth.uid
+                    && existsAfter(/databases/$(database)/documents/staff/$(request.auth.uid));
+    }
+
     match /staff_req/{uid} {
       allow get: if me(uid) || general();
       allow list: if general();

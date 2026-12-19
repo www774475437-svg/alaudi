@@ -8,10 +8,11 @@ import 'parts.dart';
 
 const kPrivacy = <(String, String)>[
   ('ما هذا التطبيق', 'هذا التطبيق يعرض دروس الشيخ موفق الفاضلي العودي وخطبه الصوتية مرتبة، وهي المنشورة في قنواته على تيليجرام. الاستماع والبحث لا يحتاجان حسابًا.'),
-  ('ما نحفظه في جهازك', 'المفضلة، وسجل ما استمعت إليه وموضع توقفك، والمظهر الذي اخترته. هذه تبقى في جهازك ولا تُرسل إلينا.'),
+  ('ما نحفظه في جهازك', 'المفضلة، وقوائمك، وملاحظاتك، والدروس التي نزّلتها، وسجل ما استمعت إليه وموضع توقفك، والمظهر الذي اخترته، ومن حجبتهم في المنتدى. هذه تبقى في جهازك ولا تُرسل إلينا.'),
   ('الحساب', 'إن سجّلت الدخول بحساب أبل أو جوجل لتكتب في الرسائل أو المنتدى، نحفظ اسمك الذي كتبته وبريد حسابك ومعرّف الحساب. لا نأخذ كلمة مرورك، ولا نطّلع عليها.'),
   ('الرسائل والمنتدى', 'ما تكتبه إلى الإدارة يراه مشرفو التطبيق ليردّوا عليك. وما تكتبه في المنتدى يظهر باسمك لكل من يفتح المنتدى. يحق للمشرفين حذف ما يخالف الأدب.'),
   ('أرقام الاستعمال', 'نعدّ عدد مرات فتح التطبيق وتشغيل الدروس عدًّا مجمّعًا بلا اسم ولا معرّف، لنعرف الدروس الأكثر استماعًا.'),
+  ('المساعد', 'ما تكتبه للمساعد يُرسل إلى خادم التطبيق ليجيبك، ولا يُحفظ معه اسمك ولا حسابك.'),
   ('ما لا نفعله', 'لا إعلانات في التطبيق، ولا نبيع بياناتك، ولا نشاركها مع أحد، ولا نتتبّعك خارج التطبيق.'),
   ('حذف حسابك', 'من صفحة «المزيد» ثم «حذف الحساب»: يُحذف اسمك وبريدك ورسائلك إلى الإدارة نهائيًا.'),
   ('التواصل', 'لأي سؤال عن الخصوصية راسل المطوّر من «تواصل مع المطوّر» في صفحة «المزيد».'),
@@ -56,16 +57,17 @@ class AboutPage extends StatelessWidget {
           const SizedBox(height: 18),
           const Center(child: Text('الشيخ موفق العودي', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800))),
           const SizedBox(height: 4),
-          Center(child: Text('دروس وخطب مرتبة', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: mutedOf(context)))),
+          Center(child: Text('لإنتاج الدروس العلمية', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: mutedOf(context)))),
           const SizedBox(height: 20),
           const Sheet(
             child: Text(
-                'يجمع التطبيق دروس الشيخ موفق الفاضلي العودي وخطبه، مرتبة قسمًا قسمًا وسلسلة سلسلة، بعنوان كل درس.\n\n'
+                'يجمع التطبيق دروس الشيخ موفق الفاضلي العودي وخطبه، مرتبة قسمًا قسمًا وسلسلة سلسلة، بعنوان كل درس ورقمه ومدته.\n\n'
                 'تستمع والشاشة مطفأة، وتتابع من حيث وقفت، وتضع النجمة على ما تحب، وتبحث باسم الكتاب أو عنوان الدرس.',
                 style: TextStyle(fontSize: 15, height: 1.9, fontWeight: FontWeight.w500)),
           ),
           GroupCard(title: 'المصدر', children: [
             GroupTile(icon: CupertinoIcons.paperplane_fill, title: 'القناة الرسمية', subtitle: 't.me/$kSourceChannel', onTap: () => openLink(context, 'https://t.me/$kSourceChannel')),
+            if (kSortedChannel.isNotEmpty) GroupTile(icon: CupertinoIcons.square_list_fill, title: 'القناة المرتبة', subtitle: 't.me/$kSortedChannel', onTap: () => openLink(context, 'https://t.me/$kSortedChannel')),
           ]),
           GroupCard(title: 'المطوّر', children: [
             GroupTile(icon: CupertinoIcons.chat_bubble_text_fill, title: 'أبو عبد الرحمن الأثري', subtitle: 'تواصل مع المطوّر', onTap: () => openLink(context, 'https://t.me/alhsaar4')),

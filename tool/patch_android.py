@@ -7,7 +7,9 @@ manifest = Path("android/app/src/main/AndroidManifest.xml")
 m = manifest.read_text(encoding="utf-8")
 m = re.sub(r'android:label="[^"]*"', 'android:label="الشيخ موفق العودي"', m, count=1)
 for p in ["android.permission.INTERNET", "android.permission.WAKE_LOCK", "android.permission.FOREGROUND_SERVICE",
-          "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK", "android.permission.POST_NOTIFICATIONS"]:
+          "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK", "android.permission.POST_NOTIFICATIONS",
+          "android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS", "android.permission.ACCESS_NETWORK_STATE",
+          "android.permission.BLUETOOTH", "android.permission.BLUETOOTH_CONNECT"]:
     if p not in m:
         m = m.replace("<application", f'<uses-permission android:name="{p}"/>\n    <application', 1)
 if "android.intent.action.VIEW" not in m.split("<application")[0]:
@@ -27,6 +29,23 @@ manifest.write_text(m, encoding="utf-8")
 kts = Path("android/app/build.gradle.kts")
 g = kts.read_text(encoding="utf-8")
 g = g.replace("minSdk = flutter.minSdkVersion", "minSdk = maxOf(flutter.minSdkVersion, 23)")
+# the release key: kept hidden on the build machine, never in the code
+import os
+key, pw = os.environ.get("KEY_PATH"), os.environ.get("KEY_PASS")
+if key and pw and "signingConfigs {" not in g:
+    g = g.replace("    buildTypes {", f"""    signingConfigs {{
+        create("release") {{
+            storeFile = file("{key}")
+            storePassword = "{pw}"
+            keyAlias = "alaudi"
+            keyPassword = "{pw}"
+        }}
+    }}
+
+    buildTypes {{""", 1)
+    g = g.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
+    assert 'getByName("release")' in g, "release signing not wired"
+    print("release signing wired")
 kts.write_text(g, encoding="utf-8")
 
 src = Image.open("assets/images/icon.png").convert("RGB")

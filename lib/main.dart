@@ -5,20 +5,30 @@ import 'package:just_audio_background/just_audio_background.dart';
 
 import 'data/api.dart';
 import 'services/account.dart';
+import 'services/downloads.dart';
+import 'services/live.dart';
 import 'services/notice.dart';
 import 'services/store.dart';
 import 'ui/home.dart';
 import 'ui/kit.dart';
-import 'ui/messages.dart';
+import 'ui/library_tab.dart';
+import 'ui/live_tab.dart';
 import 'ui/more.dart';
 import 'ui/nav.dart';
+import 'ui/parts.dart' show openLink;
 import 'ui/player_ui.dart';
 import 'ui/search.dart';
 import 'ui/sheikhs_tab.dart';
+import 'ui/staff.dart' show inviteOf, useInvite;
+
+/// True in the copy built as a file for Android, outside the stores.
+const kSideload = bool.fromEnvironment('APK');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Store.I.load();
+  await Downloads.I.load();
+  Lives.I.start();
   try {
     await JustAudioBackground.init(
       androidNotificationChannelId: 'com.abualathari.alaudi.audio',
@@ -69,7 +79,7 @@ class AlaudiApp extends StatelessWidget {
                 ),
               );
             },
-            home: const Shell(),
+            home: kSideload ? const _ApkGate() : const Shell(),
           );
         },
       );
@@ -88,6 +98,20 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   final _tabs = GlobalKey<_TabsState>();
   int _i = 0;
   bool _small = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // a one-time supervisor link opened on the website: ?join=...
+    final token = inviteOf(Uri.base.queryParameters['join'] ?? '');
+    if (token != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await Account.I.init();
+        final c = _nav.currentContext;
+        if (c != null && c.mounted) await useInvite(c, token);
+      });
+    }
+  }
 
   void _show(int i) {
     final nav = _nav.currentState;
@@ -137,7 +161,10 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
           bottomNavigationBar: SafeArea(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const MiniPlayer(),
-              NavBar(
+              ListenableBuilder(
+                listenable: Lives.I,
+                builder: (context, _) => NavBar(
+                liveOn: Lives.I.live.isNotEmpty,
                 selected: _i,
                 collapsed: _small,
                 onExpand: () => setState(() => _small = false),
@@ -146,7 +173,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                   final nav = _nav.currentState;
                   nav?.push(MaterialPageRoute(builder: (_) => const SearchPage()));
                 },
-              ),
+              )),
             ]),
           ),
         ),
@@ -162,7 +189,7 @@ class _Tabs extends StatefulWidget {
 
 class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
   int _i = 0;
-  final _scroll = [for (var i = 0; i < 4; i++) ScrollController()];
+  final _scroll = [for (var i = 0; i < 5; i++) ScrollController()];
   late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 220), value: 1);
 
   void show(int i) {
@@ -192,9 +219,51 @@ class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
           child: IndexedStack(index: _i, children: [
             HomeTab(onAllSheikhs: widget.onAllSheikhs, controller: _scroll[0]),
             SheikhsTab(controller: _scroll[1]),
-            MessagesTab(controller: _scroll[2]),
-            MoreTab(controller: _scroll[3]),
+            LiveTab(controller: _scroll[2]),
+            LibraryTab(controller: _scroll[3]),
+            MoreTab(controller: _scroll[4]),
           ]),
         ),
+      );
+}
+
+/// In the copy installed from a file: when the developer stops it, nothing opens but a page that sends
+/// its people to the store.
+class _ApkGate extends StatelessWidget {
+  const _ApkGate();
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Notice.I,
+        builder: (context, _) {
+          if (!Notice.I.apkStop) return const Shell();
+          final link = Notice.I.apkPlay;
+          return Scaffold(
+            body: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Container(
+                    width: 104,
+                    height: 104,
+                    decoration: const BoxDecoration(shape: BoxShape.circle),
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.asset('assets/images/logo.png', fit: BoxFit.cover),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(link.isEmpty ? 'توقفت هذه النسخة' : 'انتقل التطبيق إلى المتجر', textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  Text(
+                      link.isEmpty
+                          ? 'هذه النسخة لم تعد تعمل. تابع قناة الشيخ لتعرف النسخة الجديدة.'
+                          : 'هذه النسخة لم تعد تعمل. احذف هذا التطبيق من جوالك أولًا، ثم نزّله من متجر جوجل بلاي.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 15.5, height: 1.8, fontWeight: FontWeight.w500, color: mutedOf(context))),
+                  const SizedBox(height: 28),
+                  if (link.isNotEmpty) SoftButton(label: 'افتح جوجل بلاي', icon: Icons.shop_outlined, onTap: () => openLink(context, link)),
+                ]),
+              ),
+            ),
+          );
+        },
       );
 }

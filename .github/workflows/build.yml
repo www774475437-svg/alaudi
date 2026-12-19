@@ -1,7 +1,9 @@
 name: Build APK
 
-# Built by hand for now: the app's own Firebase project is not made yet.
 on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'firebase/**']
   workflow_dispatch:
 
 permissions:
@@ -27,21 +29,46 @@ jobs:
           cache: true
       - name: Create Android platform files
         run: flutter create --org com.abualathari --project-name alaudi --platforms android .
-      - name: Patch Android (name, player, icon)
+      # the signing key is made once on the build machine and kept hidden there; it is never in the code
+      - name: Restore the signing key
+        id: keycache
+        uses: actions/cache@v4
+        with:
+          path: ~/.alaudi-key
+          key: alaudi-signing-key-v1
+      - name: Create the signing key if missing
+        if: steps.keycache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.alaudi-key
+          PASS=$(openssl rand -hex 16)
+          echo -n "$PASS" > ~/.alaudi-key/pass
+          keytool -genkeypair -keystore ~/.alaudi-key/release.jks -storepass "$PASS" -keypass "$PASS" \
+            -alias alaudi -keyalg RSA -keysize 2048 -validity 12000 \
+            -dname "CN=Abu Abdulrahman Al-Athari, O=Alaudi Lessons, C=US"
+      - name: Patch Android (name, player, icon, signing)
         run: |
           pip install -q pillow
-          python3 tool/patch_android.py
+          export KEY_PATH=$HOME/.alaudi-key/release.jks
+          export KEY_PASS=$(cat ~/.alaudi-key/pass)
+          python3 tool/patch_android.py | grep -v "storePassword"
+          keytool -list -v -keystore $KEY_PATH -storepass "$KEY_PASS" | grep -E "SHA1:|SHA256:"
       - run: flutter pub get
       - name: Check the code
         run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
-      - name: Build APK (trial signing until the release key is set)
-        run: flutter build apk --release --target-platform android-arm,android-arm64 --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
-      - name: Rename APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk alaudi.apk
+      - name: Build APK (the copy installed from a file)
+        run: flutter build apk --release --target-platform android-arm,android-arm64 --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=APK=true
+      - name: Build the bundle for Google Play
+        run: flutter build appbundle --release --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+      - name: Rename
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk alaudi.apk
+          cp build/app/outputs/bundle/release/app-release.aab alaudi-${{ github.run_number }}.aab
       - name: Publish as latest release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: الشيخ موفق العودي - نسخة ${{ github.run_number }}
           make_latest: true
-          files: alaudi.apk
+          files: |
+            alaudi.apk
+            alaudi-${{ github.run_number }}.aab

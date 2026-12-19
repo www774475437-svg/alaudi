@@ -8,9 +8,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Where the lessons come from: the list kept on Cloudflare for the sheikh's lessons.
 const kApi = String.fromEnvironment('API', defaultValue: 'https://muwaffaq-transfer.www774475437.workers.dev/app');
 const kSourceChannel = 'whudicycjdksiucgvgvkxo';
+/// The sorted channel is not public yet: until it is, lessons open in the channel they were first posted in.
 const kSortedChannel = '';
 const kBot = 'muwaffaq_alaudi_dorous_bot';
-const kSheikh = 'الشيخ موفق الفاضلي العودي';
+const kSheikh = 'الشيخ موفق العودي';
 
 /// Numbers are written 1 2 3 everywhere in the app.
 String en(String s) {
@@ -74,7 +75,9 @@ String seriesOf(int n) => countOf(n, 'سلسلة واحدة', 'سلسلتان', 
 
 class Series {
   final int sid, n, pub, newest, dur;
-  final String name, who, section, chan;
+  final String name, who, section;
+  /// The Telegram channel the series was first posted in.
+  final String chan;
   late final String key = plain('$name $who');
   Series(this.sid, this.name, this.who, this.section, this.n, this.pub, this.newest, this.dur, [this.chan = '']);
   factory Series.of(List r) => Series((r[0] as num).toInt(), en('${r[1]}'), en('${r[2]}'), '${r[3]}', (r[4] as num).toInt(), (r[5] as num).toInt(),
@@ -106,6 +109,12 @@ class Lesson {
   final String cap;
   late final String title, length, date;
 
+  /// Which piece of its lesson this is, when one lesson came as several recordings (0 when it is whole).
+  int part = 0;
+
+  /// A recording kept somewhere else than the lessons' channel (a live lesson): its own address.
+  String? url;
+
   /// The Hijri day alone, as written with the lesson.
   String get day => date.split('–').first.split(' - ').first.trim();
   Lesson(this.src, this.sid, this.number, this.msg, this.cap) {
@@ -126,8 +135,7 @@ class Lesson {
     date = en(d);
   }
   bool get playable => msg != null;
-  String get audioUrl => '$kApi/audio?m=$msg';
-  /// Until a lesson is in the sorted channel it opens in the channel it was first posted in.
+  String get audioUrl => url ?? '$kApi/audio?m=$msg';
   String get telegram {
     if (msg != null && kSortedChannel.isNotEmpty) return 'https://t.me/$kSortedChannel/$msg';
     final c = Library.I.byId[sid]?.chan ?? '';
@@ -136,7 +144,7 @@ class Lesson {
 
   /// What to call it inside its own series: «الدرس 12», or its own title when it has no number.
   String label(String seriesName) {
-    if (number != null) return 'الدرس $number';
+    if (number != null) return part > 0 ? 'الدرس $number · الجزء $part' : 'الدرس $number';
     if (title.isEmpty) return 'درس';
     return title;
   }
@@ -233,6 +241,14 @@ class Library extends ChangeNotifier {
       for (final i in (m['items'] as List))
         Lesson((i[0] as num).toInt(), sid, (i[1] as num?)?.toInt(), (i[2] as num?)?.toInt(), '${i[3] ?? ''}')
     ];
+    final seen = <int, int>{};
+    for (final l in list) {
+      if (l.number != null) seen[l.number!] = (seen[l.number!] ?? 0) + 1;
+    }
+    final at = <int, int>{};
+    for (final l in list) {
+      if (l.number != null && seen[l.number!]! > 1) l.part = at[l.number!] = (at[l.number!] ?? 0) + 1;
+    }
     _lessons[sid] = list;
     return list;
   }

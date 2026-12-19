@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../data/api.dart';
+import '../services/downloads.dart';
 import '../services/player.dart';
 import '../services/store.dart';
 import 'kit.dart';
@@ -40,7 +41,7 @@ class _SeriesPageState extends State<SeriesPage> {
 
   void _play(Lesson l) {
     if (!l.playable) {
-      openLink(context, l.telegram);
+      toast(context, 'هذا الدرس يُضاف إلى التطبيق قريبًا.');
       return;
     }
     final p = Player.I;
@@ -56,7 +57,7 @@ class _SeriesPageState extends State<SeriesPage> {
     if (all == null) return;
     final can = all.where((l) => l.playable).toList();
     if (can.isEmpty) {
-      toast(context, 'دروس هذه السلسلة تُفتح في تيليجرام.', bad: true);
+      toast(context, 'دروس هذه السلسلة تُضاف إلى التطبيق قريبًا.', bad: true);
       return;
     }
     // where he stopped in this series, or its first lesson he has not finished
@@ -69,23 +70,7 @@ class _SeriesPageState extends State<SeriesPage> {
     Player.I.open(widget.s, all, first);
   }
 
-  void _menu(Lesson l, Offset at) async {
-    final fav = Store.I.favLessons.containsKey(l.src);
-    final v = await showGlassMenu<int>(context, at, [
-      MenuItem(1, fav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة', fav ? CupertinoIcons.star_slash : CupertinoIcons.star),
-      const MenuItem(2, 'مشاركة الدرس', CupertinoIcons.share),
-      const MenuItem(3, 'فتح في تيليجرام', CupertinoIcons.paperplane),
-    ]);
-    if (!mounted || v == null) return;
-    if (v == 1) {
-      final on = Store.I.toggleLesson(l.src, l.sid, l.number, l.msg, l.number != null ? '${widget.s.name} - الدرس ${l.number}' : l.title);
-      toast(context, on ? 'أُضيف إلى المفضلة' : 'أُزيل من المفضلة');
-    } else if (v == 2) {
-      Share.share('${l.number != null ? '${widget.s.name} - الدرس ${l.number}' : l.title}\n${widget.s.who}\n${l.telegram}');
-    } else {
-      openLink(context, l.telegram);
-    }
-  }
+  void _menu(Lesson l, Offset at) => lessonMenu(context, at, widget.s, l, onPlay: () => _play(l));
 
   @override
   Widget build(BuildContext context) {
@@ -113,13 +98,13 @@ class _SeriesPageState extends State<SeriesPage> {
           IconButton(
             tooltip: 'مشاركة',
             icon: const Icon(CupertinoIcons.share),
-            onPressed: () => Share.share('${s.name}\n$kSheikh\n${lessonsOf(s.n)}\nhttps://t.me/${s.chan.isEmpty ? kSourceChannel : s.chan}'),
+            onPressed: () => Share.share('${s.name}\n${s.who}\n${lessonsOf(s.n)}\n${seriesLink(s.sid)}'),
           ),
           const SizedBox(width: 6),
         ],
       ),
       body: ListenableBuilder(
-        listenable: Listenable.merge([Player.I, Store.I]),
+        listenable: Listenable.merge([Player.I, Store.I, Downloads.I]),
         builder: (context, _) {
           final cur = Player.I.current;
           return ListView(
@@ -160,14 +145,9 @@ class _SeriesPageState extends State<SeriesPage> {
               else if (all.isEmpty)
                 const SizedBox(height: 260, child: Nothing(CupertinoIcons.waveform, 'لم تُضف دروس هذه السلسلة بعد.'))
               else ...[
-                if (all.any((l) => !l.playable))
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                    child: Text('الدروس التي عليها علامة تيليجرام لم تُرتَّب بعد، وتُفتح من قناة الشيخ.',
-                        style: TextStyle(fontSize: 12.5, height: 1.6, color: mutedOf(context))),
-                  ),
+                _Avail(s, all),
                 const SizedBox(height: 10),
-                RowsCard(indent: 62, children: [
+                RowsCard(indent: 64, children: [
                   for (final l in all) _row(l, cur?.src == l.src),
                 ]),
               ],
@@ -197,19 +177,7 @@ class _SeriesPageState extends State<SeriesPage> {
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 6, 12),
           child: Row(children: [
-            SizedBox(
-              width: 36,
-              height: 36,
-              child: Center(
-                child: on
-                    ? Bars(moving: Player.I.playing, color: tone)
-                    : !l.playable
-                        ? Icon(CupertinoIcons.paperplane, size: 19, color: mutedOf(context))
-                        : heard
-                            ? const Icon(CupertinoIcons.checkmark_alt, size: 20, color: kGreen)
-                            : Icon(CupertinoIcons.play_fill, size: 17, color: mutedOf(context)),
-              ),
-            ),
+            LessonDot(playable: l.playable, heard: heard, on: on, kept: Downloads.I.has(l.src), coming: Downloads.I.busy[l.src]),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -235,6 +203,39 @@ class _SeriesPageState extends State<SeriesPage> {
             ),
           ]),
         ),
+      ),
+    );
+  }
+}
+
+/// How much of the series is in the app, said plainly before its lessons.
+class _Avail extends StatelessWidget {
+  final Series s;
+  final List<Lesson> all;
+  const _Avail(this.s, this.all);
+  @override
+  Widget build(BuildContext context) {
+    final can = all.where((l) => l.playable).length, n = all.length;
+    final full = can == n, none = can == 0;
+    final c = full ? kGreen : (none ? mutedOf(context) : toneOf(context));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: BoxDecoration(color: c.withValues(alpha: isDark(context) ? 0.14 : 0.08), borderRadius: BorderRadius.circular(20)),
+        child: Row(children: [
+          AvailRing(s, size: 34, known: n == 0 ? 0 : can / n),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(full ? 'كل دروسها في التطبيق' : (none ? 'تُضاف إلى التطبيق قريبًا' : 'في التطبيق $can من $n'),
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: c, height: 1.4)),
+              if (!full)
+                Text(none ? 'دروس هذه السلسلة لم تُنقل إلى التطبيق بعد، والنقل مستمر.' : 'الدرس الذي عليه علامة الساعة يُضاف قريبًا.',
+                    style: TextStyle(fontSize: 12.3, height: 1.6, color: mutedOf(context))),
+            ]),
+          ),
+        ]),
       ),
     );
   }

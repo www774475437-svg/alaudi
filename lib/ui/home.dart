@@ -6,8 +6,12 @@ import '../data/api.dart';
 import '../services/notice.dart';
 import '../services/player.dart';
 import '../services/store.dart';
-import 'favorites.dart';
+import 'assistant.dart';
+import '../services/account.dart';
+import 'messages.dart';
+import '../services/live.dart';
 import 'kit.dart';
+import 'live_tab.dart' show LiveNowCard;
 import 'parts.dart';
 import 'search.dart';
 import 'series_page.dart';
@@ -21,7 +25,7 @@ class HomeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([Library.I, Store.I, Notice.I]),
+      listenable: Listenable.merge([Library.I, Store.I, Notice.I, Lives.I]),
       builder: (context, _) {
         final lib = Library.I;
         final top = MediaQuery.of(context).padding.top;
@@ -46,9 +50,14 @@ class HomeTab extends StatelessWidget {
             padding: EdgeInsets.only(top: top, bottom: barRoom(context)),
             children: [
               const _Head(),
+              for (final l in Lives.I.live) Padding(padding: const EdgeInsets.only(top: 4), child: LiveNowCard(l)),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
                 child: _SearchDoor(onTap: () => push(context, const SearchPage())),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: _AskDoor(onTap: () => pushOver(context, const AssistantPage())),
               ),
               if (notice.isNotEmpty && !Notice.I.closed)
                 Padding(
@@ -98,17 +107,6 @@ class HomeTab extends StatelessWidget {
                 const SectionHead('القرآن الكريم'),
                 RowsCard(children: [for (final s in quran) SeriesTile(s)]),
               ],
-              const SizedBox(height: 18),
-              GroupCard(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-                GroupTile(
-                  icon: CupertinoIcons.star_fill,
-                  title: 'المفضلة',
-                  subtitle: Store.I.favSeries.isEmpty && Store.I.favLessons.isEmpty
-                      ? 'ما تضع عليه النجمة تجده هنا'
-                      : [if (Store.I.favSeries.isNotEmpty) seriesOf(Store.I.favSeries.length), if (Store.I.favLessons.isNotEmpty) lessonsOf(Store.I.favLessons.length)].join(' · '),
-                  onTap: () => push(context, const FavoritesPage()),
-                ),
-              ]),
             ],
           ),
         );
@@ -140,6 +138,7 @@ class _Head extends StatelessWidget {
               const Text('الشيخ موفق العودي', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, height: 1.3)),
             ]),
           ),
+          const _ForumDoor(),
         ]),
       );
 }
@@ -290,4 +289,53 @@ class _Resume extends StatelessWidget {
       },
     );
   }
+}
+
+/// The door to the assistant, under the search.
+class _AskDoor extends StatelessWidget {
+  final VoidCallback onTap;
+  const _AskDoor({required this.onTap});
+  @override
+  Widget build(BuildContext context) => Sheet(
+        margin: EdgeInsets.zero,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        onTap: onTap,
+        child: Row(children: [
+          const IconSquare(CupertinoIcons.lightbulb_fill, color: Color(0xFFFFB300), size: 38),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('اسأل المساعد', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.4)),
+              Text('اكتب طلبك بكلامك، ويدلّك على الدرس', style: TextStyle(fontSize: 12.5, color: mutedOf(context))),
+            ]),
+          ),
+          Icon(CupertinoIcons.chevron_left, size: 17, color: mutedOf(context)),
+        ]),
+      );
+}
+
+/// The forum's button at the top of the first page: red while the forum is open for writing.
+class _ForumDoor extends StatelessWidget {
+  const _ForumDoor();
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([Notice.I, Account.I]),
+        builder: (context, _) {
+          final open = Notice.I.forumOpen;
+          if (!open && !Account.I.isStaff) return const SizedBox.shrink();
+          return Stack(clipBehavior: Clip.none, children: [
+            GlassCircle(CupertinoIcons.chat_bubble_2_fill, size: 46, color: open ? kRed : mutedOf(context), tip: 'المنتدى', onTap: () => pushOver(context, const ForumPage())),
+            if (open)
+              PositionedDirectional(
+                top: 1,
+                end: 1,
+                child: Container(
+                  width: 11,
+                  height: 11,
+                  decoration: BoxDecoration(color: kRed, shape: BoxShape.circle, border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2)),
+                ),
+              ),
+          ]);
+        },
+      );
 }

@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../data/api.dart';
 import '../services/account.dart';
@@ -58,6 +59,48 @@ class _DevPanelState extends State<DevPanel> {
 
   String _n(int? v) => v == null ? '…' : '$v';
 
+  /// Tries each service the app leans on, and says how long it took.
+  bool _checking = false;
+  List<(String, String, bool?)> _checks = [('قائمة الدروس', 'لم تُفحص', null), ('صوت الدروس', 'لم يُفحص', null), ('المساعد', 'لم يُفحص', null), ('الحسابات والرسائل', 'لم تُفحص', null)];
+
+  Future<(String, bool)> _try(Future<bool> Function() f) async {
+    final t = DateTime.now();
+    try {
+      final ok = await f();
+      final ms = DateTime.now().difference(t).inMilliseconds;
+      return (ok ? 'تعمل · ${(ms / 1000).toStringAsFixed(1)} ثانية' : 'لا تعمل', ok);
+    } catch (_) {
+      return ('لا تعمل', false);
+    }
+  }
+
+  Future<void> _check() async {
+    if (_checking) return;
+    setState(() => _checking = true);
+    final a = await _try(() async => (await http.get(Uri.parse('$kApi/index?v=0')).timeout(const Duration(seconds: 25))).statusCode == 200);
+    if (mounted) setState(() => _checks[0] = ('قائمة الدروس', a.$1, a.$2));
+    final b = await _try(() async {
+      final top = (_stats?['top'] as List?) ?? const [];
+      final m = top.isEmpty ? null : (top.first as Map)['msg'];
+      if (m == null) return (await http.get(Uri.parse('$kApi/stats')).timeout(const Duration(seconds: 20))).statusCode == 200;
+      final r = await http.get(Uri.parse('$kApi/audio?m=$m'), headers: {'range': 'bytes=0-1023'}).timeout(const Duration(seconds: 30));
+      return r.statusCode == 206 || r.statusCode == 200;
+    });
+    if (mounted) setState(() => _checks[1] = ('صوت الدروس', b.$1, b.$2));
+    final c = await _try(() async {
+      final r = await http.post(Uri.parse('$kApi/ask'), headers: {'content-type': 'application/json'}, body: '{"q":"السلام عليكم"}').timeout(const Duration(seconds: 60));
+      return r.statusCode == 200 && r.body.contains('reply');
+    });
+    if (mounted) setState(() => _checks[2] = ('المساعد', c.$1, c.$2));
+    final d = await _try(() async => (await Account.I.db.collection('meta').doc('notice').get()).exists || true);
+    if (mounted) {
+      setState(() {
+        _checks[3] = ('الحسابات والرسائل', d.$1, d.$2);
+        _checking = false;
+      });
+    }
+  }
+
   Future<void> _codes() async {
     final db = Account.I.db;
     Map<String, dynamic> m = {};
@@ -113,7 +156,22 @@ class _DevPanelState extends State<DevPanel> {
             ('فتح التطبيق', '${s?['opensToday'] ?? '…'}', CupertinoIcons.device_phone_portrait),
             ('تشغيل الدروس', '${s?['playsToday'] ?? '…'}', CupertinoIcons.play_fill),
             ('عمليات البحث', '${s?['searchToday'] ?? '…'}', CupertinoIcons.search),
-            ('منذ البداية: تشغيل', '${s?['plays'] ?? '…'}', CupertinoIcons.chart_bar_alt_fill),
+            ('أسئلة المساعد', '${s?['aiToday'] ?? '…'}', CupertinoIcons.lightbulb_fill),
+          ]),
+          StatGrid(title: 'منذ البداية', items: [
+            ('فتح التطبيق', '${s?['opens'] ?? '…'}', CupertinoIcons.device_phone_portrait),
+            ('تشغيل الدروس', '${s?['plays'] ?? '…'}', CupertinoIcons.chart_bar_alt_fill),
+            ('في التطبيق من الدروس', '${s?['pub'] ?? '…'}', CupertinoIcons.checkmark_circle_fill),
+            ('كل الدروس', '${s?['lessons'] ?? '…'}', CupertinoIcons.waveform),
+          ]),
+          GroupCard(title: 'فحص الخدمات', action: TopPill(icon: CupertinoIcons.arrow_clockwise, label: _checking ? 'يفحص…' : 'افحص الآن', onTap: _check), children: [
+            for (final c in _checks)
+              GroupTile(
+                icon: c.$3 == null ? CupertinoIcons.circle : (c.$3! ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.xmark_circle_fill),
+                color: c.$3 == false ? kRed : null,
+                title: c.$1,
+                subtitle: c.$2,
+              ),
           ]),
           GroupCard(title: 'الإدارة', children: [
             GroupTile(
@@ -123,6 +181,8 @@ class _DevPanelState extends State<DevPanel> {
               onTap: () => push(context, const StaffPage()),
             ),
             GroupTile(icon: CupertinoIcons.number, title: 'رموز الإشراف', subtitle: 'رمز الطلب ورمز المشرف العام', onTap: _codes),
+            GroupTile(icon: CupertinoIcons.link_circle_fill, title: 'رابط إشراف لمرة واحدة', subtitle: 'من يفتحه يصير مشرفًا، ثم يتعطّل', onTap: () => makeInvite(context)),
+            GroupTile(icon: CupertinoIcons.link, title: 'روابط الإشراف', subtitle: 'ما استُعمل منها وما ينتظر', onTap: () => push(context, const InvitesPage())),
             GroupTile(icon: CupertinoIcons.tray_full_fill, title: 'رسائل المتابعين', onTap: () => push(context, const InboxPage())),
             GroupTile(icon: CupertinoIcons.flag_fill, title: 'بلاغات المنتدى', onTap: () => push(context, const ReportsPage())),
             GroupTile(icon: CupertinoIcons.bell_fill, title: 'إعلان للجميع', onTap: () => editNotice(context)),
@@ -145,6 +205,48 @@ class _DevPanelState extends State<DevPanel> {
               ),
             ),
           ]),
+          ListenableBuilder(
+            listenable: Notice.I,
+            builder: (context, _) => GroupCard(title: 'نسخة أندرويد خارج المتجر', children: [
+              GroupTile(
+                icon: CupertinoIcons.stop_circle_fill,
+                color: kRed,
+                title: 'إيقاف نسخة الملف APK',
+                subtitle: Notice.I.apkStop ? 'موقوفة الآن: لا يفتح فيها إلا صفحة الانتقال' : 'تعمل الآن',
+                trailing: Switch(
+                  value: Notice.I.apkStop,
+                  onChanged: (v) async {
+                    if (v && !await confirm(context, 'إيقاف نسخة APK', 'كل من ثبّت التطبيق من الملف لن يفتح عنده إلا صفحة تطلب منه حذفه وتنزيله من المتجر. نسخة الآيفون ونسخة المتجر لا تتأثران.', yes: 'أوقفها', danger: true)) return;
+                    try {
+                      await Account.I.db.collection('meta').doc('notice').set({'apkStop': v}, SetOptions(merge: true));
+                      staffLog('نسخة APK', v ? 'أُوقفت' : 'أُعيد تشغيلها');
+                    } catch (_) {
+                      if (context.mounted) toast(context, 'تعذّر الحفظ.', bad: true);
+                    }
+                  },
+                ),
+              ),
+              GroupTile(
+                icon: CupertinoIcons.link,
+                title: 'رابط التطبيق في جوجل بلاي',
+                subtitle: Notice.I.apkPlay.isEmpty ? 'لم يوضع بعد' : Notice.I.apkPlay,
+                onTap: () async {
+                  final v = await askText(context, 'رابط جوجل بلاي', initial: Notice.I.apkPlay, hint: 'https://play.google.com/store/apps/details?id=...');
+                  if (v == null) return;
+                  if (v.isNotEmpty && !v.startsWith('https://play.google.com/')) {
+                    if (context.mounted) toast(context, 'الرابط يجب أن يبدأ بـ https://play.google.com/', bad: true);
+                    return;
+                  }
+                  try {
+                    await Account.I.db.collection('meta').doc('notice').set({'apkPlay': v}, SetOptions(merge: true));
+                    if (context.mounted) toast(context, 'حُفظ الرابط');
+                  } catch (_) {
+                    if (context.mounted) toast(context, 'تعذّر الحفظ.', bad: true);
+                  }
+                },
+              ),
+            ]),
+          ),
           GroupCard(title: 'المتابعة', children: [
             GroupTile(icon: CupertinoIcons.chart_bar_alt_fill, title: 'إحصائيات المكتبة والاستماع', onTap: () => push(context, const StatsPage())),
             GroupTile(icon: CupertinoIcons.list_bullet, title: 'سجل المشرفين', subtitle: 'ما فعله كل مشرف ومتى', onTap: () => push(context, const _LogPage())),

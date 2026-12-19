@@ -9,6 +9,6 @@ web/
 .idea/
 assets/images/logo_src.jpg
 test/
-alaudi.iml
+sada.iml
 signing/
 *.jks
