@@ -23,7 +23,7 @@ d['NSMicrophoneUsageDescription'] = 'لا يستخدم التطبيق الميك
 d['NSAppleMusicUsageDescription'] = 'يُستخدم حين يختار المشرف تسجيلًا صوتيًّا ليرفعه.'
 d['UISupportsDocumentBrowser'] = False
 d['LSSupportsOpeningDocumentsInPlace'] = False
-IOS_CLIENT = '634004699833-cnrlskttc3qgnr5unghfvo1and1jlaij'
+IOS_CLIENT = '841982927863-r3s7tilj2fjjap4gtf3mgkbeomm1hs66'
 d['GIDClientID'] = IOS_CLIENT + '.apps.googleusercontent.com'
 d['CFBundleURLTypes'] = [{'CFBundleTypeRole': 'Editor', 'CFBundleURLSchemes': ['com.googleusercontent.apps.' + IOS_CLIENT]}]
 p.write_bytes(plistlib.dumps(d))
