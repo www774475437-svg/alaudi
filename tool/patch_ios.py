@@ -15,6 +15,12 @@ d['ITSAppUsesNonExemptEncryption'] = False
 # the lessons go on with the screen off and show on the lock screen
 d['UIBackgroundModes'] = sorted(set(d.get('UIBackgroundModes', []) + ['audio']))
 d['LSApplicationQueriesSchemes'] = ['tg', 'https']
+# Apple asks for a purpose text for every permission a library in the app could ask for, even unused ones
+d['NSPhotoLibraryUsageDescription'] = 'يُستخدم حين يختار المشرف ملفًّا من جهازه ليرفعه.'
+d['NSCameraUsageDescription'] = 'لا يستخدم التطبيق الكاميرا.'
+d['NSLocationWhenInUseUsageDescription'] = 'لا يستخدم التطبيق موقعك.'
+d['NSMicrophoneUsageDescription'] = 'لا يستخدم التطبيق الميكروفون.'
+d['NSAppleMusicUsageDescription'] = 'يُستخدم حين يختار المشرف تسجيلًا صوتيًّا ليرفعه.'
 d['UISupportsDocumentBrowser'] = False
 d['LSSupportsOpeningDocumentsInPlace'] = False
 IOS_CLIENT = '841982927863-r3s7tilj2fjjap4gtf3mgkbeomm1hs66'
