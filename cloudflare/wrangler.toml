@@ -2,6 +2,7 @@ name = "muwaffaq-transfer"
 main = "worker.js"
 compatibility_date = "2025-06-01"
 workers_dev = true
+keep_vars = true
 
 [[d1_databases]]
 binding = "DB"
