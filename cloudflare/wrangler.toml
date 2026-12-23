@@ -1,0 +1,17 @@
+name = "muwaffaq-transfer"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "muwaffaq-index"
+database_id = "361736aa-85c0-4ee2-8700-68999656d01c"
+
+[[durable_objects.bindings]]
+name = "MOVER"
+class_name = "Mover"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Mover"]
