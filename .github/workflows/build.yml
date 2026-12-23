@@ -56,12 +56,14 @@ jobs:
       - name: Check the code
         run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
       - name: Build APK (the copy installed from a file)
-        run: flutter build apk --release --target-platform android-arm,android-arm64 --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=APK=true
+        run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --obfuscate --split-debug-info=build/symbols --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=APK=true
       - name: Build the bundle for Google Play
-        run: flutter build appbundle --release --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+        run: flutter build appbundle --release --obfuscate --split-debug-info=build/symbols --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
       - name: Rename
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk alaudi.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk alaudi.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk alaudi-old-phones.apk
+          ls -la alaudi*.apk
           cp build/app/outputs/bundle/release/app-release.aab alaudi-${{ github.run_number }}.aab
       - name: Publish as latest release
         uses: softprops/action-gh-release@v2
@@ -71,4 +73,5 @@ jobs:
           make_latest: true
           files: |
             alaudi.apk
+            alaudi-old-phones.apk
             alaudi-${{ github.run_number }}.aab

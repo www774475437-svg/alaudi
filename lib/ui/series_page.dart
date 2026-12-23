@@ -39,7 +39,9 @@ class _SeriesPageState extends State<SeriesPage> {
     }
   }
 
-  void _play(Lesson l) {
+  Future<void> _play(Lesson l) async {
+    if (await openOther(context, l)) return;
+    if (!mounted) return;
     if (!l.playable) {
       toast(context, 'هذا الدرس يُضاف إلى التطبيق قريبًا.');
       return;
@@ -57,6 +59,10 @@ class _SeriesPageState extends State<SeriesPage> {
     if (all == null) return;
     final can = all.where((l) => l.playable).toList();
     if (can.isEmpty) {
+      if (all.isNotEmpty && all.first.kind != 'a') {
+        openOther(context, all.first);
+        return;
+      }
       toast(context, 'دروس هذه السلسلة تُضاف إلى التطبيق قريبًا.', bad: true);
       return;
     }
@@ -177,7 +183,7 @@ class _SeriesPageState extends State<SeriesPage> {
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 6, 12),
           child: Row(children: [
-            LessonDot(playable: l.playable, heard: heard, on: on, kept: Downloads.I.has(l.src), coming: Downloads.I.busy[l.src]),
+            LessonDot(kind: l.kind, playable: l.playable, heard: heard, on: on, kept: Downloads.I.has(l.src), coming: Downloads.I.busy[l.src]),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -61,6 +61,8 @@ class _SearchPageState extends State<SearchPage> {
   Future<void> _open(Lesson l) async {
     final s = Library.I.byId[l.sid];
     if (s == null) return;
+    if (await openOther(context, l)) return;
+    if (!mounted) return;
     if (!l.playable) {
       toast(context, 'هذا الدرس يُضاف إلى التطبيق قريبًا.');
       return;
@@ -134,7 +136,7 @@ class _SearchPageState extends State<SearchPage> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       child: Row(children: [
-                        LessonDot(playable: l.playable),
+                        LessonDot(kind: l.kind, playable: l.playable),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -369,11 +369,13 @@ class AvailRing extends StatelessWidget {
 class LessonDot extends StatelessWidget {
   final bool playable, heard, on, kept;
   final double? coming; // a download on its way
-  const LessonDot({super.key, required this.playable, this.heard = false, this.on = false, this.kept = false, this.coming});
+  final String kind;
+  const LessonDot({super.key, required this.playable, this.heard = false, this.on = false, this.kept = false, this.coming, this.kind = 'a'});
   @override
   Widget build(BuildContext context) {
     final tone = toneOf(context);
-    final c = !playable ? mutedOf(context) : (heard ? kGreen : tone);
+    final other = kind != 'a';
+    final c = other ? tone : (!playable ? mutedOf(context) : (heard ? kGreen : tone));
     return SizedBox(
       width: 38,
       height: 38,
@@ -385,7 +387,12 @@ class LessonDot extends StatelessWidget {
           child: Center(
             child: on
                 ? Bars(moving: Player.I.playing, color: tone)
-                : Icon(!playable ? CupertinoIcons.clock : (heard ? CupertinoIcons.checkmark_alt : CupertinoIcons.play_fill), size: !playable ? 18 : (heard ? 19 : 15), color: c),
+                : Icon(
+                    kind == 't'
+                        ? CupertinoIcons.doc_text
+                        : (kind == 'f' ? CupertinoIcons.book : (!playable ? CupertinoIcons.clock : (heard ? CupertinoIcons.checkmark_alt : CupertinoIcons.play_fill))),
+                    size: other || !playable ? 18 : (heard ? 19 : 15),
+                    color: c),
           ),
         ),
         if (coming != null)
@@ -510,5 +517,91 @@ Future<void> playKept(BuildContext c, int src, Map<String, dynamic> m, {int? at}
     } else if (c.mounted) {
       toast(c, 'تأكد من اتصال الشبكة', bad: true);
     }
+  }
+}
+
+
+/// What a lesson that is not a recording opens: an article is read here, a book opens where it was posted.
+Future<bool> openOther(BuildContext c, Lesson l) async {
+  if (l.readable) {
+    push(c, ArticlePage(l));
+    return true;
+  }
+  if (l.isFile) {
+    await launchUrl(Uri.parse(l.telegram), mode: LaunchMode.externalApplication);
+    return true;
+  }
+  return false;
+}
+
+/// An article of the sheikh, in large clear letters, with its source under it.
+class ArticlePage extends StatefulWidget {
+  final Lesson l;
+  const ArticlePage(this.l, {super.key});
+  @override
+  State<ArticlePage> createState() => _ArticlePageState();
+}
+
+class _ArticlePageState extends State<ArticlePage> {
+  Map<String, dynamic>? _a;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _failed = false);
+    final a = await Library.I.article(widget.l.post);
+    if (!mounted) return;
+    setState(() {
+      _a = a;
+      _failed = a == null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.l;
+    final text = en('${_a?['text'] ?? ''}');
+    return Scaffold(
+      appBar: AppBar(title: Text(l.title.isEmpty ? 'مقال' : l.title, maxLines: 1, overflow: TextOverflow.ellipsis), actions: [
+        if (text.isNotEmpty)
+          IconButton(
+            icon: const Icon(CupertinoIcons.share),
+            onPressed: () => Share.share('$text\n\n${l.telegram}'),
+          ),
+      ]),
+      body: _failed
+          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(CupertinoIcons.wifi_slash, size: 40, color: mutedOf(context)),
+              const SizedBox(height: 10),
+              const Text('تأكد من اتصال الشبكة', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 14),
+              SoftButton(label: 'أعد المحاولة', onTap: _load),
+            ]))
+          : _a == null
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(padding: const EdgeInsets.only(top: 8, bottom: 120), children: [
+                  Sheet(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (l.title.isNotEmpty) Text(l.title, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.6, color: toneOf(context))),
+                      if (l.title.isNotEmpty) const SizedBox(height: 10),
+                      SelectableText(text, style: const TextStyle(fontSize: 17, height: 2, fontWeight: FontWeight.w500)),
+                    ]),
+                  ),
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 26),
+                    child: GestureDetector(
+                      onTap: () => launchUrl(Uri.parse(l.telegram), mode: LaunchMode.externalApplication),
+                      child: Text('المصدر: ${_a?['src'] ?? ''}${l.date.isNotEmpty ? '  ·  ${l.date}' : ''}',
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: mutedOf(context))),
+                    ),
+                  ),
+                ]),
+    );
   }
 }

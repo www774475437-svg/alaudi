@@ -107,6 +107,12 @@ class Lesson {
   final int src, sid;
   final int? number, msg;
   final String cap;
+
+  /// What it is: a recording to hear (a), an article to read (t), or a book or written sermon kept as a file (f).
+  String kind = 'a';
+
+  /// Where it was first posted: «channel/number».
+  String post = '';
   late final String title, length, date;
 
   /// Which piece of its lesson this is, when one lesson came as several recordings (0 when it is whole).
@@ -134,10 +140,13 @@ class Lesson {
     length = en(l);
     date = en(d);
   }
-  bool get playable => msg != null;
+  bool get playable => msg != null && kind == 'a';
+  bool get readable => kind == 't';
+  bool get isFile => kind == 'f';
   String get audioUrl => url ?? '$kApi/audio?m=$msg';
   String get telegram {
     if (msg != null && kSortedChannel.isNotEmpty) return 'https://t.me/$kSortedChannel/$msg';
+    if (post.isNotEmpty) return 'https://t.me/$post';
     final c = Library.I.byId[sid]?.chan ?? '';
     return 'https://t.me/${c.isEmpty ? kSourceChannel : c}/${src % 100000}';
   }
@@ -145,7 +154,7 @@ class Lesson {
   /// What to call it inside its own series: «الدرس 12», or its own title when it has no number.
   String label(String seriesName) {
     if (number != null) return part > 0 ? 'الدرس $number · الجزء $part' : 'الدرس $number';
-    if (title.isEmpty) return 'درس';
+    if (title.isEmpty) return kind == 't' ? 'مقال' : (kind == 'f' ? 'كتاب' : 'درس');
     return title;
   }
 }
@@ -240,6 +249,8 @@ class Library extends ChangeNotifier {
     final list = [
       for (final i in (m['items'] as List))
         Lesson((i[0] as num).toInt(), sid, (i[1] as num?)?.toInt(), (i[2] as num?)?.toInt(), '${i[3] ?? ''}')
+          ..kind = (i as List).length > 4 ? '${i[4]}' : 'a'
+          ..post = i.length > 5 ? '${i[5]}' : ''
     ];
     final seen = <int, int>{};
     for (final l in list) {
@@ -275,7 +286,20 @@ class Library extends ChangeNotifier {
     return [
       for (final i in (m['items'] as List))
         Lesson((i[0] as num).toInt(), (i[1] as num).toInt(), (i[2] as num?)?.toInt(), (i[3] as num?)?.toInt(), '${i[4] ?? ''}')
+          ..kind = (i as List).length > 5 ? '${i[5]}' : 'a'
+          ..post = i.length > 6 ? '${i[6]}' : ''
     ];
+  }
+
+  /// The whole text of an article, as the sheikh wrote it.
+  Future<Map<String, dynamic>?> article(String post) async {
+    try {
+      final r = await http.get(Uri.parse('$kApi/text?p=${Uri.encodeQueryComponent(post)}')).timeout(const Duration(seconds: 20));
+      if (r.statusCode != 200) return null;
+      return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<Map<String, dynamic>?> stats() async {
