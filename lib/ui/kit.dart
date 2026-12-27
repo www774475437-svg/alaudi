@@ -8,10 +8,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 
-/// The colours of the app: gold for the app itself, green for what he is owed, red for what he owes.
-const kGold = Color(0xFFC9A24A);
-const kGoldDeep = Color(0xFF8A5E24);
-const kGoldLight = Color(0xFFE3C67A);
+/// The colours of the sheikh's poster: maroon for the app itself, orange for what stands out.
+const kGold = Color(0xFFE8821E);
+const kGoldDeep = Color(0xFF8E2A1B);
+const kGoldLight = Color(0xFFFFB45C);
+const kMaroon = Color(0xFF6E1F15);
+const kMaroonDark = Color(0xFF430F0C);
+const kMaroonLight = Color(0xFFA23A24);
 const kGreen = Color(0xFF2E8B63);
 const kRed = Color(0xFFD64545);
 
@@ -24,19 +27,19 @@ String tr(String s) => s;
 String? aboutOf(String s) => null;
 
 bool isDark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
-Color toneOf(BuildContext c) => isDark(c) ? const Color(0xFFD2B27A) : kGoldDeep;
-Color inkOf(BuildContext c) => isDark(c) ? Colors.white : const Color(0xFF1F1B14);
-Color mutedOf(BuildContext c) => isDark(c) ? const Color(0xFFB9AE96) : const Color(0xFF8C8577);
+Color toneOf(BuildContext c) => isDark(c) ? const Color(0xFFF59A3E) : kGoldDeep;
+Color inkOf(BuildContext c) => isDark(c) ? Colors.white : const Color(0xFF211412);
+Color mutedOf(BuildContext c) => isDark(c) ? const Color(0xFFB5A39D) : const Color(0xFF8A7B76);
 
 ThemeData buildTheme(bool dark) {
   final bg = dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
-  final primary = dark ? const Color(0xFFD2B27A) : kGoldDeep;
+  final primary = dark ? const Color(0xFFF59A3E) : kGoldDeep;
   final scheme = ColorScheme.fromSeed(seedColor: kGold, brightness: dark ? Brightness.dark : Brightness.light).copyWith(
     primary: primary,
     secondary: kGold,
     surface: dark ? const Color(0xFF1C1C1E) : Colors.white,
   );
-  final ink = dark ? Colors.white : const Color(0xFF1F1B14);
+  final ink = dark ? Colors.white : const Color(0xFF211412);
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
@@ -56,11 +59,11 @@ ThemeData buildTheme(bool dark) {
           borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: dark ? Colors.white10 : const Color(0x14000000))),
       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: primary, width: 1.4)),
       hintStyle: TextStyle(color: dark ? Colors.white38 : const Color(0xFFA49E92), fontWeight: FontWeight.w500),
-      labelStyle: TextStyle(color: dark ? Colors.white60 : const Color(0xFF8C8577)),
+      labelStyle: TextStyle(color: dark ? Colors.white60 : const Color(0xFF8A7B76)),
     ),
     filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-            backgroundColor: dark ? const Color(0xFFF2F2F2) : const Color(0xFF1F1B14),
+            backgroundColor: dark ? const Color(0xFFF2F2F2) : const Color(0xFF211412),
             foregroundColor: dark ? Colors.black : Colors.white,
             elevation: 0,
             minimumSize: const Size(64, 48),
@@ -91,17 +94,18 @@ ThemeData buildTheme(bool dark) {
     datePickerTheme: DatePickerThemeData(
       backgroundColor: dark ? const Color(0xFF1C1C1E) : Colors.white,
       surfaceTintColor: Colors.transparent,
-      headerBackgroundColor: dark ? const Color(0xFF2A2A2C) : const Color(0xFFF6F1E4),
+      headerBackgroundColor: dark ? const Color(0xFF2A2A2C) : const Color(0xFFFBEDE4),
       headerForegroundColor: ink,
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: bg,
+      backgroundColor: dark ? kMaroonDark : kMaroon,
+      systemOverlayStyle: SystemUiOverlayStyle.light,
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       centerTitle: true,
-      foregroundColor: ink,
-      titleTextStyle: TextStyle(fontFamily: kFont, fontSize: 19, fontWeight: FontWeight.w700, color: ink),
+      foregroundColor: Colors.white,
+      titleTextStyle: const TextStyle(fontFamily: kFont, fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white),
     ),
   );
 }
@@ -131,7 +135,7 @@ void toast(BuildContext c, String m, {bool bad = false}) {
             curve: Curves.easeOutCubic,
             builder: (_, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, -14 * (1 - v)), child: child)),
             child: Material(
-              color: dark ? const Color(0xFF202022) : const Color(0xFFF7F4EC),
+              color: dark ? const Color(0xFF202022) : const Color(0xFFFFF6F0),
               elevation: 6,
               shadowColor: Colors.black38,
               shape: const StadiumBorder(),
@@ -331,7 +335,7 @@ class _LensTabsState extends State<LensTabs> {
   @override
   Widget build(BuildContext context) {
     final dark = isDark(context);
-    final idle = dark ? const Color(0xFFB9AE96) : const Color(0xFF6E6A62);
+    final idle = dark ? const Color(0xFFB5A39D) : const Color(0xFF6E6A62);
     final n = widget.items.length;
     final at = _drag ?? widget.selected;
     Color toneAt(int i) => widget.tones?[i] ?? toneOf(context);
@@ -837,7 +841,7 @@ class SoftButton extends StatelessWidget {
     } else {
       faces = dark
           ? [const Color(0xFFF6F4EF), const Color(0xFFE6E2DA)]
-          : [const Color(0xFF332B20), const Color(0xFF1F1B14)];
+          : [kMaroonLight, kMaroon];
       ink = dark ? Colors.black : Colors.white;
     }
     final off = onTap == null;
@@ -891,29 +895,157 @@ class SoftButton extends StatelessWidget {
   }
 }
 
-/// The big title at the top of a main page, with its round buttons beside it in one white capsule.
+/// The ground of the sheikh's poster: maroon, with his calligraphy faint behind.
+class Poster extends StatelessWidget {
+  final Widget child;
+  final double radius;
+  final bool ring;
+  const Poster({super.key, required this.child, this.radius = 30, this.ring = false});
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(radius)),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: RadialGradient(center: Alignment(-0.1, -0.5), radius: 1.35, colors: [kMaroonLight, Color(0xFF742016), kMaroonDark], stops: [0, .5, 1]),
+          ),
+          child: Stack(children: [
+            const PositionedDirectional(
+              end: -70,
+              top: -40,
+              bottom: -90,
+              child: IgnorePointer(child: Opacity(opacity: .07, child: Image(image: AssetImage('assets/images/mark.png'), fit: BoxFit.fitHeight, color: kGoldLight))),
+            ),
+            if (ring) const Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Ring()))),
+            child,
+          ]),
+        ),
+      );
+}
+
+/// The orange circle of the poster, with a thicker crescent on each side.
+class _Ring extends CustomPainter {
+  const _Ring();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height * .5);
+    final w = size.width * .94, h = size.height * .955;
+    final r = Rect.fromCenter(center: c, width: w, height: h);
+    final shade = const LinearGradient(colors: [Color(0xFFF6A531), Color(0xFFDE6A12)]).createShader(r);
+    canvas.drawOval(r, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..shader = shade);
+    final p = Paint()..shader = shade;
+    for (final at in const [0.05, 1.05]) {
+      const n = 24, sweep = .30;
+      final path = Path();
+      for (var i = 0; i <= n; i++) {
+        final t = math.pi * (at + sweep * i / n);
+        final o = c + Offset(math.cos(t) * w / 2, math.sin(t) * h / 2);
+        i == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
+      }
+      for (var i = n; i >= 0; i--) {
+        final t = math.pi * (at + sweep * i / n);
+        final k = 1 - .045 * math.sin(math.pi * i / n);
+        path.lineTo(c.dx + math.cos(t) * w / 2 * k, c.dy + math.sin(t) * h / 2 * k);
+      }
+      canvas.drawPath(path..close(), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Ring old) => false;
+}
+
+/// The slanted orange plate that carries a word in the poster.
+class SlantPlate extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  const SlantPlate(this.label, {super.key, required this.onTap});
+  @override
+  Widget build(BuildContext context) => Pulse(
+        low: 0.94,
+        child: GestureDetector(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: Stack(alignment: Alignment.center, children: [
+            Positioned.fill(
+              child: Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.skewX(-.2),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFEE8A20), Color(0xFFCF5F10)]),
+                    borderRadius: BorderRadius.circular(5),
+                    boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 8, offset: Offset(0, 3))],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800, height: 1.35)),
+            ),
+          ]),
+        ),
+      );
+}
+
+/// The top of a main page: its title on the poster's ground, reaching under the clock.
 class PageHead extends StatelessWidget {
   final String title;
   final List<Widget> actions;
   const PageHead({super.key, required this.title, this.actions = const []});
   @override
-  Widget build(BuildContext context) {
-    final dark = isDark(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 22, 6),
-      child: Row(children: [
-        Expanded(child: Text(title, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, height: 1.3))),
-        if (actions.isNotEmpty)
-          Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(26),
-              boxShadow: dark ? null : const [BoxShadow(color: Color(0x145A4020), blurRadius: 12, offset: Offset(0, 3))],
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Poster(
+          radius: 26,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 12, 20, 16),
+            child: Row(children: [
+              const Image(image: AssetImage('assets/images/mark.png'), width: 46, height: 46),
+              const SizedBox(width: 12),
+              Expanded(child: Text(title, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w800, height: 1.3, color: Colors.white))),
+              if (actions.isNotEmpty)
+                Container(
+                  decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(26)),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+                ),
+            ]),
           ),
-      ]),
+        ),
+      );
+}
+
+/// A section's own sign on an orange or maroon tile.
+class SectionMark extends StatelessWidget {
+  final String name;
+  final double size;
+  const SectionMark(this.name, {super.key, this.size = 48});
+  static const _signs = <(String, IconData)>[
+    ('عقيد', CupertinoIcons.shield_fill),
+    ('حديث', CupertinoIcons.doc_text_fill),
+    ('لغة', CupertinoIcons.pencil_outline),
+    ('منهج', CupertinoIcons.compass_fill),
+    ('خطب', CupertinoIcons.speaker_2_fill),
+    ('محاضر', CupertinoIcons.waveform),
+    ('تلاو', CupertinoIcons.book_fill),
+    ('مقتطف', CupertinoIcons.scissors),
+    ('كتب', CupertinoIcons.book_fill),
+    ('مقال', CupertinoIcons.text_alignright),
+  ];
+  @override
+  Widget build(BuildContext context) {
+    final i = _signs.indexWhere((k) => name.contains(k.$1));
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: i.isEven ? const [kMaroonLight, kMaroon] : const [Color(0xFFF0922C), Color(0xFFCF5F10)]),
+        borderRadius: BorderRadius.circular(size * .3),
+      ),
+      child: Icon(i < 0 ? CupertinoIcons.square_grid_2x2_fill : _signs[i].$2, color: Colors.white, size: size * .5),
     );
   }
 }

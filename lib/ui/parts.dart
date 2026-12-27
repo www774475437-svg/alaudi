@@ -193,7 +193,7 @@ class SheikhTile extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           child: Row(children: [
-            NameCircle(s.short, size: 48),
+            SectionMark(s.short),
             const SizedBox(width: 13),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

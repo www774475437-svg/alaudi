@@ -15,6 +15,7 @@ import 'live_tab.dart' show LiveNowCard;
 import 'parts.dart';
 import 'search.dart';
 import 'series_page.dart';
+import 'sheikh_page.dart';
 
 /// The first page: where he stopped, what is new, the sheikhs with the most lessons, and the Quran.
 class HomeTab extends StatelessWidget {
@@ -31,8 +32,7 @@ class HomeTab extends StatelessWidget {
         final top = MediaQuery.of(context).padding.top;
         if (!lib.ready) {
           return Column(children: [
-            SizedBox(height: top),
-            const _Head(),
+            _Head(onAll: onAllSheikhs),
             Expanded(child: Waiting(failed: lib.failed, onRetry: lib.refresh)),
           ]);
         }
@@ -47,9 +47,9 @@ class HomeTab extends StatelessWidget {
           child: ListView(
             controller: controller,
             physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-            padding: EdgeInsets.only(top: top, bottom: barRoom(context)),
+            padding: EdgeInsets.only(bottom: barRoom(context)),
             children: [
-              const _Head(),
+              _Head(onAll: onAllSheikhs),
               for (final l in Lives.I.live) Padding(padding: const EdgeInsets.only(top: 4), child: LiveNowCard(l)),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
@@ -115,31 +115,66 @@ class HomeTab extends StatelessWidget {
   }
 }
 
+/// The sheikh's poster, alive: his name, the prayer for him, and a door to each kind of what he gave.
 class _Head extends StatelessWidget {
-  const _Head();
+  final VoidCallback onAll;
+  const _Head({required this.onAll});
+
+  void _open(BuildContext context, String section, String chan) {
+    final sh = Library.I.byName[section];
+    if (sh != null) {
+      push(context, SheikhPage(sh));
+    } else {
+      openLink(context, 'https://t.me/$chan');
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-        child: Row(children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 12, offset: const Offset(0, 4))],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Image.asset('assets/images/logo.png', fit: BoxFit.cover),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('دروس وخطب', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: toneOf(context), height: 1.2)),
-              const Text('الشيخ موفق العودي', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, height: 1.3)),
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Poster(
+          ring: true,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 8, 16, 26),
+            child: Column(children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+                Image(image: AssetImage('assets/images/mark.png'), width: 74, height: 74),
+                Spacer(),
+                _ForumDoor(),
+              ]),
+              Transform.translate(
+                offset: const Offset(0, -26),
+                child: const Text('تطبيق الشيخ', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w700, height: 1.3)),
+              ),
+              Transform.translate(
+                offset: const Offset(0, -22),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 18),
+                  child: FittedBox(
+                    child: Text('موفق الفاضلي العودي',
+                        style: TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w800, height: 1.3, shadows: [Shadow(color: Color(0x66000000), blurRadius: 10, offset: Offset(0, 4))])),
+                  ),
+                ),
+              ),
+              Transform.translate(
+                offset: const Offset(0, -12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  decoration: BoxDecoration(color: const Color(0xFFD9820F), borderRadius: BorderRadius.circular(9)),
+                  child: const Text('حفظه الله تعالى ونفع به الإسلام والمسلمين', style: TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800, height: 1.5)),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(alignment: WrapAlignment.center, spacing: 18, runSpacing: 12, children: [
+                SlantPlate('دروس', onTap: onAll),
+                SlantPlate('خطب', onTap: () => _open(context, 'الخطب', 'MawafaqAlOudi0535')),
+                SlantPlate('منشورات', onTap: () => _open(context, 'المقالات', kSourceChannel)),
+                SlantPlate('مقتطفات', onTap: () => _open(context, 'المقتطفات', kSourceChannel)),
+                SlantPlate('مؤلفات', onTap: () => _open(context, 'الكتب', 'Literature_channel0535')),
+              ]),
             ]),
           ),
-          const _ForumDoor(),
-        ]),
+        ),
       );
 }
 

@@ -72,7 +72,7 @@ class _MoreTabState extends State<MoreTab> {
         return ListView(
           controller: widget.controller,
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-          padding: EdgeInsets.only(top: top, bottom: barRoom(context)),
+          padding: EdgeInsets.only(bottom: barRoom(context)),
           children: [
             const PageHead(title: 'المزيد'),
             // the account

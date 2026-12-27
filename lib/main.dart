@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
@@ -214,7 +215,10 @@ class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: FadeTransition(
+        body: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light,
+          child: Stack(children: [
+            Positioned.fill(child: FadeTransition(
           opacity: _fade,
           child: IndexedStack(index: _i, children: [
             HomeTab(onAllSheikhs: widget.onAllSheikhs, controller: _scroll[0]),
@@ -222,6 +226,10 @@ class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
             LiveTab(controller: _scroll[2]),
             LibraryTab(controller: _scroll[3]),
             MoreTab(controller: _scroll[4]),
+          ]),
+            )),
+            // the clock keeps the poster's ground under it while the page moves
+            Positioned(top: 0, left: 0, right: 0, height: MediaQuery.of(context).padding.top, child: ColoredBox(color: isDark(context) ? kMaroonDark : kMaroon)),
           ]),
         ),
       );

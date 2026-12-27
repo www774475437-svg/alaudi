@@ -35,7 +35,7 @@ class MessagesTab extends StatelessWidget {
         return ListView(
           controller: controller,
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-          padding: EdgeInsets.only(top: top, bottom: barRoom(context)),
+          padding: EdgeInsets.only(bottom: barRoom(context)),
           children: [
             const PageHead(title: 'الرسائل'),
             const SizedBox(height: 4),
@@ -224,7 +224,7 @@ class Bubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = isDark(context);
-    final bg = mine ? (dark ? const Color(0xFF6B4A1E) : const Color(0xFF8A5E24)) : (dark ? const Color(0xFF1C1C1E) : Colors.white);
+    final bg = mine ? (dark ? const Color(0xFF7A2618) : const Color(0xFF8E2A1B)) : (dark ? const Color(0xFF1C1C1E) : Colors.white);
     final ink = mine ? Colors.white : inkOf(context);
     return Align(
       alignment: mine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
@@ -319,7 +319,7 @@ class Composer extends StatelessWidget {
             child: Container(
               width: 48,
               height: 48,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: dark ? const Color(0xFFF2F2F2) : const Color(0xFF1F1B14)),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: dark ? const Color(0xFFF2F2F2) : const Color(0xFF211412)),
               child: sending
                   ? Padding(padding: const EdgeInsets.all(14), child: CircularProgressIndicator(strokeWidth: 2.2, color: dark ? Colors.black : Colors.white))
                   : Icon(CupertinoIcons.arrow_up, color: dark ? Colors.black : Colors.white, size: 22),

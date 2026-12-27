@@ -54,7 +54,7 @@ class _LiveTabState extends State<LiveTab> {
           child: ListView(
             controller: widget.controller,
             physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-            padding: EdgeInsets.only(top: top, bottom: barRoom(context)),
+            padding: EdgeInsets.only(bottom: barRoom(context)),
             children: [
               const PageHead(title: 'البث المباشر'),
               if (!L.loaded)
@@ -121,7 +121,7 @@ class LiveNowCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(28),
-            gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF5A2A1A), Color(0xFF2B1A12)]),
+            gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [kMaroonLight, kMaroonDark]),
             boxShadow: [BoxShadow(color: kRed.withValues(alpha: .25), blurRadius: 24, offset: const Offset(0, 10))],
             border: Border.all(color: kGold.withValues(alpha: .35)),
           ),

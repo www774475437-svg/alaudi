@@ -37,7 +37,7 @@ class _SheikhPageState extends State<SheikhPage> {
         padding: EdgeInsets.only(bottom: barRoom(context)),
         children: [
           const SizedBox(height: 4),
-          Center(child: NameCircle(s.short, size: 92)),
+          Center(child: SectionMark(s.short, size: 92)),
           const SizedBox(height: 14),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -50,8 +50,10 @@ class _SheikhPageState extends State<SheikhPage> {
               _Figure(fig(s.series.length), 'سلسلة'),
               const SizedBox(width: 10),
               _Figure(fig(s.lessons), 'درس'),
-              const SizedBox(width: 10),
-              _Figure(total >= 3600 ? fig(total ~/ 3600) : '${total ~/ 60}', total >= 3600 ? 'ساعة' : 'دقيقة'),
+              if (total > 0) ...[
+                const SizedBox(width: 10),
+                _Figure(total >= 3600 ? fig(total ~/ 3600) : '${total ~/ 60}', total >= 3600 ? 'ساعة' : 'دقيقة'),
+              ],
             ]),
           ),
           if (s.series.length > 6) ...[

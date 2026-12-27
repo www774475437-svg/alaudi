@@ -36,7 +36,7 @@ class _SheikhsTabState extends State<SheikhsTab> {
           return ListView(
             controller: widget.controller,
             physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-            padding: EdgeInsets.only(top: top, bottom: barRoom(context)),
+            padding: EdgeInsets.only(bottom: barRoom(context)),
             children: [
               const PageHead(title: 'الأقسام'),
               Padding(

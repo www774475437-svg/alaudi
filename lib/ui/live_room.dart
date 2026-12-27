@@ -13,7 +13,7 @@ import 'sign_in.dart';
 
 const _ink = Color(0xFFF6EBD3);
 const _dim = Color(0xFFC7B48C);
-const _wood1 = Color(0xFF3A2416), _wood2 = Color(0xFF1C120C);
+const _wood1 = Color(0xFF571810), _wood2 = Color(0xFF240907);
 
 /// The live room: one dark wooden hall, a golden voice in its middle, the talk below.
 /// No pictures of people anywhere: names are written, the voice is a ring of light.
@@ -198,7 +198,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> with TickerProviderStateMix
                   height: 92,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: const RadialGradient(colors: [Color(0xFFF1D58E), kGold, Color(0xFF8A5E24)], stops: [0, .55, 1]),
+                    gradient: const RadialGradient(colors: [kGoldLight, kGold, kGoldDeep], stops: [0, .55, 1]),
                     boxShadow: [BoxShadow(color: kGold.withValues(alpha: voice ? .55 : .2), blurRadius: voice ? 34 : 14)],
                   ),
                   child: Icon(r.ended ? CupertinoIcons.checkmark_alt : (voice ? CupertinoIcons.waveform : CupertinoIcons.mic_fill), size: 40, color: _wood2),
@@ -308,7 +308,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> with TickerProviderStateMix
         builder: (c, _) => Container(
           margin: const EdgeInsets.all(12),
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-          decoration: BoxDecoration(color: const Color(0xFF2A1B12), borderRadius: BorderRadius.circular(26), border: Border.all(color: kGold.withValues(alpha: .3))),
+          decoration: BoxDecoration(color: const Color(0xFF35100B), borderRadius: BorderRadius.circular(26), border: Border.all(color: kGold.withValues(alpha: .3))),
           child: SafeArea(
             top: false,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

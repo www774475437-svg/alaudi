@@ -215,7 +215,7 @@ class _PlayerSheetState extends State<_PlayerSheet> {
                         gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: dark ? [const Color(0xFFF6F4EF), const Color(0xFFE6E2DA)] : [const Color(0xFF332B20), const Color(0xFF1F1B14)]),
+                            colors: dark ? [const Color(0xFFF6F4EF), const Color(0xFFE6E2DA)] : [kMaroonLight, kMaroon]),
                         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.22), blurRadius: 18, offset: const Offset(0, 8))],
                       ),
                       child: p.waiting

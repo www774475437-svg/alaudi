@@ -28,7 +28,7 @@ class LibraryTab extends StatelessWidget {
         return ListView(
           controller: controller,
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-          padding: EdgeInsets.only(top: top, bottom: barRoom(context)),
+          padding: EdgeInsets.only(bottom: barRoom(context)),
           children: [
             const PageHead(title: 'مكتبتي'),
             GroupCard(children: [
@@ -212,7 +212,7 @@ class DownloadsPage extends StatelessWidget {
                       dl.removeAll();
                     }
                   },
-                  child: const Text('حذف الكل', style: TextStyle(color: kRed)),
+                  child: const Text('حذف الكل', style: TextStyle(color: Colors.white)),
                 ),
               const SizedBox(width: 6),
             ]),

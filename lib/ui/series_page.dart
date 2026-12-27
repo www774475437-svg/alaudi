@@ -92,7 +92,7 @@ class _SeriesPageState extends State<SeriesPage> {
               final on = Store.I.favSeries.contains(s.sid);
               return IconButton(
                 tooltip: 'المفضلة',
-                icon: Icon(on ? CupertinoIcons.star_fill : CupertinoIcons.star, color: on ? kGold : inkOf(context)),
+                icon: Icon(on ? CupertinoIcons.star_fill : CupertinoIcons.star, color: on ? kGoldLight : Colors.white),
                 onPressed: () {
                   HapticFeedback.selectionClick();
                   final now = Store.I.toggleSeries(s.sid);

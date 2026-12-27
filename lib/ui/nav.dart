@@ -50,7 +50,7 @@ class _NavBarState extends State<NavBar> {
   @override
   Widget build(BuildContext context) {
     final dark = isDark(context);
-    final idle = dark ? const Color(0xFFEDE7D8) : const Color(0xFF1F1B14);
+    final idle = dark ? const Color(0xFFEDE7D8) : const Color(0xFF211412);
     final tone = toneOf(context);
     const items = NavBar.items;
     final cur = widget.selected;
