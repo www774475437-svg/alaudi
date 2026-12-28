@@ -98,14 +98,14 @@ ThemeData buildTheme(bool dark) {
       headerForegroundColor: ink,
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: dark ? kMaroonDark : kMaroon,
-      systemOverlayStyle: SystemUiOverlayStyle.light,
+      backgroundColor: bg,
+      systemOverlayStyle: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       centerTitle: true,
-      foregroundColor: Colors.white,
-      titleTextStyle: const TextStyle(fontFamily: kFont, fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white),
+      foregroundColor: ink,
+      titleTextStyle: TextStyle(fontFamily: kFont, fontSize: 19, fontWeight: FontWeight.w700, color: ink),
     ),
   );
 }
@@ -895,126 +895,32 @@ class SoftButton extends StatelessWidget {
   }
 }
 
-/// The ground of the sheikh's poster: maroon, with his calligraphy faint behind.
-class Poster extends StatelessWidget {
-  final Widget child;
-  final double radius;
-  final bool ring;
-  const Poster({super.key, required this.child, this.radius = 30, this.ring = false});
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(radius)),
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: RadialGradient(center: Alignment(-0.1, -0.5), radius: 1.35, colors: [kMaroonLight, Color(0xFF742016), kMaroonDark], stops: [0, .5, 1]),
-          ),
-          child: Stack(children: [
-            const PositionedDirectional(
-              end: -70,
-              top: -40,
-              bottom: -90,
-              child: IgnorePointer(child: Opacity(opacity: .07, child: Image(image: AssetImage('assets/images/mark.png'), fit: BoxFit.fitHeight, color: kGoldLight))),
-            ),
-            if (ring) const Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Ring()))),
-            child,
-          ]),
-        ),
-      );
-}
-
-/// The orange circle of the poster, with a thicker crescent on each side.
-class _Ring extends CustomPainter {
-  const _Ring();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = Offset(size.width / 2, size.height * .5);
-    final w = size.width * .94, h = size.height * .955;
-    final r = Rect.fromCenter(center: c, width: w, height: h);
-    final shade = const LinearGradient(colors: [Color(0xFFF6A531), Color(0xFFDE6A12)]).createShader(r);
-    canvas.drawOval(r, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..shader = shade);
-    final p = Paint()..shader = shade;
-    for (final at in const [0.05, 1.05]) {
-      const n = 24, sweep = .30;
-      final path = Path();
-      for (var i = 0; i <= n; i++) {
-        final t = math.pi * (at + sweep * i / n);
-        final o = c + Offset(math.cos(t) * w / 2, math.sin(t) * h / 2);
-        i == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
-      }
-      for (var i = n; i >= 0; i--) {
-        final t = math.pi * (at + sweep * i / n);
-        final k = 1 - .045 * math.sin(math.pi * i / n);
-        path.lineTo(c.dx + math.cos(t) * w / 2 * k, c.dy + math.sin(t) * h / 2 * k);
-      }
-      canvas.drawPath(path..close(), p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Ring old) => false;
-}
-
-/// The slanted orange plate that carries a word in the poster.
-class SlantPlate extends StatelessWidget {
-  final String label;
-  final VoidCallback onTap;
-  const SlantPlate(this.label, {super.key, required this.onTap});
-  @override
-  Widget build(BuildContext context) => Pulse(
-        low: 0.94,
-        child: GestureDetector(
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          child: Stack(alignment: Alignment.center, children: [
-            Positioned.fill(
-              child: Transform(
-                alignment: Alignment.center,
-                transform: Matrix4.skewX(-.2),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFEE8A20), Color(0xFFCF5F10)]),
-                    borderRadius: BorderRadius.circular(5),
-                    boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 8, offset: Offset(0, 3))],
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800, height: 1.35)),
-            ),
-          ]),
-        ),
-      );
-}
-
-/// The top of a main page: its title on the poster's ground, reaching under the clock.
+/// The top of a main page: its title in large letters, and its buttons in one glass capsule beside it.
 class PageHead extends StatelessWidget {
   final String title;
   final List<Widget> actions;
   const PageHead({super.key, required this.title, this.actions = const []});
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Poster(
-          radius: 26,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 12, 20, 16),
-            child: Row(children: [
-              const Image(image: AssetImage('assets/images/mark.png'), width: 46, height: 46),
-              const SizedBox(width: 12),
-              Expanded(child: Text(title, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w800, height: 1.3, color: Colors.white))),
-              if (actions.isNotEmpty)
-                Container(
-                  decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(26)),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: actions),
-                ),
-            ]),
-          ),
-        ),
+        padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 10, 22, 14),
+        child: Row(children: [
+          Expanded(child: Text(title, style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, height: 1.3, color: inkOf(context)))),
+          if (actions.isNotEmpty) Glass(radius: 24, child: Row(mainAxisSize: MainAxisSize.min, children: actions)),
+        ]),
+      );
+}
+
+/// The square of a picture-less item: the app's own tone, light behind its sign.
+class ToneSquare extends StatelessWidget {
+  final IconData icon;
+  final double size;
+  const ToneSquare(this.icon, {super.key, this.size = 48});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: toneOf(context).withValues(alpha: isDark(context) ? .18 : .09), borderRadius: BorderRadius.circular(size * .3)),
+        child: Icon(icon, color: toneOf(context), size: size * .5),
       );
 }
 
@@ -1024,30 +930,25 @@ class SectionMark extends StatelessWidget {
   final double size;
   const SectionMark(this.name, {super.key, this.size = 48});
   static const _signs = <(String, IconData)>[
-    ('عقيد', CupertinoIcons.shield_fill),
+    ('عقيد', CupertinoIcons.shield_lefthalf_fill),
     ('حديث', CupertinoIcons.doc_text_fill),
-    ('لغة', CupertinoIcons.pencil_outline),
+    ('لغة', CupertinoIcons.textformat),
     ('منهج', CupertinoIcons.compass_fill),
-    ('خطب', CupertinoIcons.speaker_2_fill),
-    ('محاضر', CupertinoIcons.waveform),
-    ('تلاو', CupertinoIcons.book_fill),
-    ('مقتطف', CupertinoIcons.scissors),
-    ('كتب', CupertinoIcons.book_fill),
-    ('مقال', CupertinoIcons.text_alignright),
+    ('فقه', CupertinoIcons.book_fill),
+    ('خطب', Icons.mosque_rounded),
+    ('محاضر', CupertinoIcons.mic_fill),
+    ('تلاو', CupertinoIcons.waveform),
+    ('مقتطف', CupertinoIcons.play_rectangle_fill),
+    ('مؤلف', CupertinoIcons.folder_fill),
+    ('منشور', CupertinoIcons.doc_plaintext),
   ];
-  @override
-  Widget build(BuildContext context) {
+  static IconData signOf(String name) {
     final i = _signs.indexWhere((k) => name.contains(k.$1));
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: i.isEven ? const [kMaroonLight, kMaroon] : const [Color(0xFFF0922C), Color(0xFFCF5F10)]),
-        borderRadius: BorderRadius.circular(size * .3),
-      ),
-      child: Icon(i < 0 ? CupertinoIcons.square_grid_2x2_fill : _signs[i].$2, color: Colors.white, size: size * .5),
-    );
+    return i < 0 ? CupertinoIcons.square_grid_2x2_fill : _signs[i].$2;
   }
+
+  @override
+  Widget build(BuildContext context) => ToneSquare(signOf(name), size: size);
 }
 
 /// A gentle card that explains something once; it stays until he closes it.

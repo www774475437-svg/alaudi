@@ -323,7 +323,7 @@ class NoteCard extends StatelessWidget {
                 final t = await askText(context, 'تعديل الملاحظة', initial: '${n['text']}');
                 if (t != null && t.trim().isNotEmpty) Store.I.editNote(id, t);
               } else if (v == 2) {
-                Share.share('${n['text']}\n\n${n['t'] ?? ''} (عند ${clock(pos)})\n${lessonLink((n['src'] as num).toInt())}');
+                Share.share('${n['text']}\n\n${n['t'] ?? ''} (عند ${clock(pos)})\n$kSheikh');
               } else if (await confirm(context, 'حذف الملاحظة', 'تُحذف هذه الملاحظة نهائيًا.', yes: 'حذف', danger: true)) {
                 Store.I.removeNote(id);
               }

@@ -9,7 +9,10 @@ import '../services/store.dart';
 import 'dev_panel.dart';
 import '../services/downloads.dart';
 import '../services/notice.dart';
-import 'assistant.dart';
+import 'adhkar.dart';
+import 'prayer_page.dart';
+import 'quran.dart';
+import 'reminders.dart';
 import 'library_tab.dart';
 import 'messages.dart';
 import 'kit.dart';
@@ -91,7 +94,7 @@ class _MoreTabState extends State<MoreTab> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(a.complete ? a.name : 'تسجيل الدخول', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.4)),
                     const SizedBox(height: 2),
-                    Text(a.complete ? (a.roleName.isEmpty ? a.email : '${a.roleName} · ${a.email}') : 'بحساب أبل أو جوجل، للرسائل والمنتدى',
+                    Text(a.complete ? (a.roleName.isEmpty ? a.email : '${a.roleName} · ${a.email}') : 'بحساب أبل أو جوجل، لأسئلتك إلى الشيخ وأجوبتها',
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: mutedOf(context))),
                   ]),
                 ),
@@ -119,6 +122,13 @@ class _MoreTabState extends State<MoreTab> {
                 ),
               ]),
 
+            GroupCard(title: 'عبادتك', children: [
+              GroupTile(icon: Icons.mosque_rounded, title: 'أوقات الصلاة والقبلة', onTap: () => push(context, const PrayerPage())),
+              GroupTile(icon: CupertinoIcons.sun_max_fill, title: 'الأذكار', subtitle: 'حصن المسلم كاملًا', onTap: () => push(context, const AdhkarPage())),
+              GroupTile(icon: CupertinoIcons.book_fill, title: 'المصحف', onTap: () => push(context, const QuranPage())),
+              GroupTile(icon: CupertinoIcons.bell_fill, title: 'الإشعارات', subtitle: 'الجديد والتذكيرات، كلٌّ على حدة', onTap: () => push(context, const RemindersPage())),
+            ]),
+
             GroupCard(title: 'المظهر', children: [
               Padding(
                 padding: const EdgeInsets.all(12),
@@ -143,7 +153,6 @@ class _MoreTabState extends State<MoreTab> {
                   subtitle: Notice.I.forumOpen ? 'مجلس المتابعين: فوائد وأسئلة ونقاش بأدب' : 'مغلق الآن للمتابعين',
                   onTap: () => pushOver(context, const ForumPage()),
                 ),
-              GroupTile(icon: CupertinoIcons.lightbulb_fill, title: 'اسأل المساعد', subtitle: 'يدلّك على الدرس بكلامك', onTap: () => pushOver(context, const AssistantPage())),
             ]),
 
             GroupCard(title: 'الاستماع', children: [
@@ -191,18 +200,12 @@ class _MoreTabState extends State<MoreTab> {
                 ),
               ]),
 
-            GroupCard(title: 'قنوات الشيخ', children: [
-              GroupTile(icon: CupertinoIcons.paperplane_fill, title: 'القناة الرسمية في تيليجرام', onTap: () => openLink(context, 'https://t.me/$kSourceChannel')),
-              if (kSortedChannel.isNotEmpty) GroupTile(icon: CupertinoIcons.square_list_fill, title: 'القناة المرتبة', onTap: () => openLink(context, 'https://t.me/$kSortedChannel')),
-              GroupTile(icon: CupertinoIcons.search_circle_fill, title: 'دليل الدروس في تيليجرام', subtitle: 'يجيبك عن الدروس والسلاسل', onTap: () => openLink(context, 'https://t.me/$kBot')),
-            ]),
-
             GroupCard(title: 'التطبيق', children: [
               GroupTile(
                 icon: CupertinoIcons.share_solid,
                 title: 'شارك التطبيق',
                 subtitle: 'الدالّ على الخير كفاعله',
-                onTap: () => Share.share('تطبيق الشيخ موفق العودي: دروسه وخطبه مرتبة سلسلة سلسلة.\n$kApi/get'),
+                onTap: () => Share.share('تطبيق الشيخ موفق العودي: دروسه وخطبه ومقالاته مرتبة.\n$kSite'),
               ),
               GroupTile(icon: CupertinoIcons.chat_bubble_text_fill, title: 'تواصل مع المطوّر', subtitle: 'أبو عبد الرحمن الأثري', onTap: () => openLink(context, kDeveloperLink)),
               GroupTile(icon: CupertinoIcons.lock_shield_fill, title: 'سياسة الخصوصية', onTap: () => push(context, const PrivacyPage())),

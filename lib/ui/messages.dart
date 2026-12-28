@@ -120,11 +120,26 @@ class _Door extends StatelessWidget {
   }
 }
 
+/// Puts one letter in the listener's own thread. Null when it went, or a short reason.
+Future<String?> sendLetter(String t) async {
+  if (t.length > 2000) return 'الرسالة طويلة. اختصرها.';
+  final a = Account.I, th = a.db.collection('threads').doc(a.uid);
+  try {
+    final b = a.db.batch();
+    b.set(th.collection('msgs').doc(), {'t': t, 'by': 'u', 'n': a.name, 'uid': a.uid, 'at': FieldValue.serverTimestamp()});
+    b.set(th, {'name': a.name, 'last': t.length > 120 ? t.substring(0, 120) : t, 'at': FieldValue.serverTimestamp(), 'su': true, 'uu': false}, SetOptions(merge: true));
+    await b.commit();
+    return null;
+  } catch (_) {
+    return 'تعذّر الإرسال. تأكد من اتصال الشبكة.';
+  }
+}
+
 /// A letter-by-letter page between one follower and the administration.
 class ChatPage extends StatefulWidget {
   final String uid, title;
-  final bool asStaff;
-  const ChatPage({super.key, required this.uid, required this.title, required this.asStaff});
+  final bool asStaff, sheikh;
+  const ChatPage({super.key, required this.uid, required this.title, required this.asStaff, this.sheikh = false});
   @override
   State<ChatPage> createState() => _ChatPageState();
 }
@@ -189,7 +204,7 @@ class _ChatPageState extends State<ChatPage> {
                 final docs = snap.data!.docs;
                 if (docs.isNotEmpty) _seen();
                 if (docs.isEmpty) {
-                  return Nothing(CupertinoIcons.envelope_open, widget.asStaff ? 'لا رسائل بعد.' : 'اكتب رسالتك في الأسفل.\nيصلك الردّ هنا حين يكتبه المشرف.');
+                  return Nothing(CupertinoIcons.envelope_open, widget.asStaff ? 'لا رسائل بعد.' : (widget.sheikh ? 'لم ترسل سؤالًا بعد.\nاكتبه في الأسفل، ويصلك الجواب هنا.' : 'اكتب رسالتك في الأسفل.\nيصلك الردّ هنا حين يكتبه المشرف.'));
                 }
                 return ListView.builder(
                   reverse: true,
@@ -202,7 +217,7 @@ class _ChatPageState extends State<ChatPage> {
                     return Bubble(
                       text: '${m['t'] ?? ''}',
                       mine: mine,
-                      name: mine ? '' : (staff ? 'الإدارة' : '${m['n'] ?? ''}'),
+                      name: mine ? '' : (staff ? (widget.sheikh ? 'الجواب' : 'الإدارة') : '${m['n'] ?? ''}'),
                       when: _when(m['at']),
                     );
                   },
@@ -210,7 +225,7 @@ class _ChatPageState extends State<ChatPage> {
               },
             ),
           ),
-          Composer(controller: _text, sending: _sending, onSend: _send, hint: widget.asStaff ? 'اكتب الردّ' : 'اكتب رسالتك'),
+          Composer(controller: _text, sending: _sending, onSend: _send, hint: widget.asStaff ? 'اكتب الردّ' : (widget.sheikh ? 'اكتب سؤالك' : 'اكتب رسالتك')),
         ]),
       );
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,6 +13,33 @@ const kSourceChannel = 'whudicycjdksiucgvgvkxo';
 const kSortedChannel = '';
 const kBot = 'muwaffaq_alaudi_dorous_bot';
 const kSheikh = 'الشيخ موفق العودي';
+
+/// The app's page, and where its newer list of lessons is looked for.
+const kSite = 'https://www774475437-svg.github.io/alaudi/';
+const kData = '${kSite}data/';
+
+/// The sections in the order they show, each with the word its items are counted by.
+const kSections = <String, (String, String, String, String)>{
+  'العقيدة والتوحيد': _les,
+  'السنة والمنهج': _les,
+  'الحديث': _les,
+  'الفقه': _les,
+  'اللغة العربية': _les,
+  'الخطب': ('خطبة واحدة', 'خطبتان', 'خطب', 'خطبة'),
+  'المحاضرات والمواعظ': ('محاضرة واحدة', 'محاضرتان', 'محاضرات', 'محاضرة'),
+  'التلاوات': ('تلاوة واحدة', 'تلاوتان', 'تلاوات', 'تلاوة'),
+  'المقتطفات': ('مقتطف واحد', 'مقتطفان', 'مقتطفات', 'مقتطفًا'),
+  'المنشورات': ('مقال واحد', 'مقالان', 'مقالات', 'مقالًا'),
+  'المؤلفات': ('ملف واحد', 'ملفان', 'ملفات', 'ملفًا'),
+};
+const _les = ('درس واحد', 'درسان', 'دروس', 'درسًا');
+bool isLessonSection(String s) => kSections[s] == _les;
+
+/// «12 خطبة», «3 مقالات»: a number of items with the word of their section.
+String itemsOf(int n, String section) {
+  final w = kSections[section] ?? _les;
+  return countOf(n, w.$1, w.$2, w.$3, w.$4);
+}
 
 /// Numbers are written 1 2 3 everywhere in the app.
 String en(String s) {
@@ -108,7 +136,8 @@ class Lesson {
   final int? number, msg;
   final String cap;
 
-  /// What it is: a recording to hear (a), an article to read (t), or a book or written sermon kept as a file (f).
+  /// What it is: a recording (a), one that can be heard from its own post (p, or v for a film), a film (w),
+  /// an article (t), or a book or written sermon kept as a file (f).
   String kind = 'a';
 
   /// Where it was first posted: «channel/number».
@@ -140,10 +169,22 @@ class Lesson {
     length = en(l);
     date = en(d);
   }
-  bool get playable => msg != null && kind == 'a';
+  bool get direct => kind == 'p' || kind == 'v';
+  bool get playable => url != null || (msg != null && !readable && !isFile) || (direct && !kIsWeb);
+  bool get isFilm => kind == 'v' || kind == 'w';
   bool get readable => kind == 't';
   bool get isFile => kind == 'f';
   String get audioUrl => url ?? '$kApi/audio?m=$msg';
+
+  /// The address the sound is played from now. A recording heard from its own post is given a new address
+  /// each day, so it is asked for when it is wanted.
+  Future<String> address() async {
+    if (url != null || msg != null || !direct) return audioUrl;
+    final r = await http.get(Uri.parse('https://t.me/$post?embed=1')).timeout(const Duration(seconds: 20));
+    final m = RegExp(r'<(?:video|audio)[^>]*src="([^"]+)"').firstMatch(r.body);
+    if (r.statusCode != 200 || m == null) throw Exception('no address');
+    return m.group(1)!.replaceAll('&amp;', '&');
+  }
   String get telegram {
     if (msg != null && kSortedChannel.isNotEmpty) return 'https://t.me/$kSortedChannel/$msg';
     if (post.isNotEmpty) return 'https://t.me/$post';
@@ -151,11 +192,11 @@ class Lesson {
     return 'https://t.me/${c.isEmpty ? kSourceChannel : c}/${src % 100000}';
   }
 
-  /// What to call it inside its own series: «الدرس 12», or its own title when it has no number.
+  /// What to call it inside its own series: its title, or «الدرس 12» when it has none.
   String label(String seriesName) {
-    if (number != null) return part > 0 ? 'الدرس $number · الجزء $part' : 'الدرس $number';
-    if (title.isEmpty) return kind == 't' ? 'مقال' : (kind == 'f' ? 'كتاب' : 'درس');
-    return title;
+    if (title.isNotEmpty) return title;
+    final w = sid == 118 ? 'خطبة' : (sid == 138 ? 'محاضرة' : (sid == 197 ? 'خطبة مكتوبة' : (kind == 't' ? 'مقال' : (kind == 'f' ? 'كتاب' : 'الدرس'))));
+    return number != null ? '$w $number' : w;
   }
 }
 
@@ -175,13 +216,30 @@ class Library extends ChangeNotifier {
 
   final Map<int, List<Lesson>> _lessons = {};
 
+  int _at = 0;
+  Map<String, dynamic> _items = const {}, _texts = const {};
+
+  /// The list that came with the app opens at once with no network; a newer one takes its place when there is one.
   Future<void> load() async {
+    try {
+      final m = await compute(_decode, await rootBundle.loadString('assets/data/lib.json', cache: false));
+      _take(m);
+    } catch (_) {}
+    notifyListeners();
     final p = await SharedPreferences.getInstance();
-    final kept = p.getString('lib_json');
-    if (kept != null && series.isEmpty) {
+    final kept = p.getString('lib2');
+    if (kept != null) {
       try {
-        _take(jsonDecode(kept) as Map<String, dynamic>);
-      } catch (_) {}
+        final m = await compute(_decode, kept);
+        if ((m['at'] as num) > _at) {
+          _take(m);
+          notifyListeners();
+        } else {
+          await p.remove('lib2');
+        }
+      } catch (_) {
+        await p.remove('lib2');
+      }
     }
     await refresh();
   }
@@ -190,20 +248,19 @@ class Library extends ChangeNotifier {
     if (loading) return;
     loading = true;
     failed = false;
-    notifyListeners();
     try {
-      final r = await http.get(Uri.parse('$kApi/index${version.isEmpty ? '' : '?v=$version'}')).timeout(const Duration(seconds: 25));
-      if (r.statusCode == 200) {
-        final body = utf8.decode(r.bodyBytes);
-        final m = jsonDecode(body) as Map<String, dynamic>;
-        if (m['same'] != true && m['series'] is List) {
-          _take(m);
-          _lessons.clear();
-          final p = await SharedPreferences.getInstance();
-          await p.setString('lib_json', body);
+      final h = await http.get(Uri.parse('${kData}v.json')).timeout(const Duration(seconds: 20));
+      if (h.statusCode == 200 && ((jsonDecode(h.body) as Map)['at'] as num) > _at) {
+        final r = await http.get(Uri.parse('${kData}lib.json')).timeout(const Duration(seconds: 60));
+        if (r.statusCode == 200) {
+          final body = utf8.decode(r.bodyBytes);
+          final m = await compute(_decode, body);
+          if ((m['at'] as num) > _at) {
+            _take(m);
+            final p = await SharedPreferences.getInstance();
+            await p.setString('lib2', body);
+          }
         }
-      } else {
-        failed = series.isEmpty;
       }
     } catch (_) {
       failed = series.isEmpty;
@@ -213,6 +270,11 @@ class Library extends ChangeNotifier {
   }
 
   void _take(Map<String, dynamic> m) {
+    _items = m['items'] as Map<String, dynamic>;
+    _texts = m['texts'] as Map<String, dynamic>;
+    _lessons.clear();
+    _all = null;
+    _at = (m['at'] as num?)?.toInt() ?? 0;
     final list = [for (final r in (m['series'] as List)) Series.of(r as List)];
     final names = <String, Sheikh>{};
     for (final s in list) {
@@ -222,10 +284,9 @@ class Library extends ChangeNotifier {
       sh.lessons += s.n;
       if (s.newest > sh.newest) sh.newest = s.newest;
     }
-    final all = names.values.toList()..sort((a, b) => b.lessons.compareTo(a.lessons));
-    for (final sh in all) {
-      sh.series.sort((a, b) => b.n.compareTo(a.n));
-    }
+    final order = kSections.keys.toList();
+    int at(Sheikh s) => order.contains(s.name) ? order.indexOf(s.name) : 99;
+    final all = names.values.toList()..sort((a, b) => at(a).compareTo(at(b)));
     series = list;
     sheikhs = all;
     byId
@@ -240,17 +301,16 @@ class Library extends ChangeNotifier {
   List<Series> get quran => series.where((s) => s.isQuran).toList()..sort((a, b) => b.n.compareTo(a.n));
   List<Series> get latest => (series.where((s) => s.newest > 0).toList()..sort((a, b) => b.newest.compareTo(a.newest))).take(14).toList();
 
-  Future<List<Lesson>> lessonsOfSeries(int sid) async {
+  Future<List<Lesson>> lessonsOfSeries(int sid) async => itemsIn(sid);
+
+  List<Lesson> itemsIn(int sid) {
     final had = _lessons[sid];
     if (had != null) return had;
-    final r = await http.get(Uri.parse('$kApi/items?sid=$sid')).timeout(const Duration(seconds: 25));
-    if (r.statusCode != 200) throw Exception('net');
-    final m = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
     final list = [
-      for (final i in (m['items'] as List))
+      for (final i in (_items['$sid'] as List? ?? const []))
         Lesson((i[0] as num).toInt(), sid, (i[1] as num?)?.toInt(), (i[2] as num?)?.toInt(), '${i[3] ?? ''}')
-          ..kind = (i as List).length > 4 ? '${i[4]}' : 'a'
-          ..post = i.length > 5 ? '${i[5]}' : ''
+          ..kind = '${i[4]}'
+          ..post = '${i[5]}'
     ];
     final seen = <int, int>{};
     for (final l in list) {
@@ -278,29 +338,39 @@ class Library extends ChangeNotifier {
     return sheikhs.where((s) => words.every(s.key.contains)).take(20).toList();
   }
 
-  /// The lessons whose own title holds the words (asked from the guide).
-  Future<List<Lesson>> findLessons(String q) async {
-    final r = await http.get(Uri.parse('$kApi/search?q=${Uri.encodeQueryComponent(q)}')).timeout(const Duration(seconds: 20));
-    if (r.statusCode != 200) return const [];
-    final m = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
-    return [
-      for (final i in (m['items'] as List))
-        Lesson((i[0] as num).toInt(), (i[1] as num).toInt(), (i[2] as num?)?.toInt(), (i[3] as num?)?.toInt(), '${i[4] ?? ''}')
-          ..kind = (i as List).length > 5 ? '${i[5]}' : 'a'
-          ..post = i.length > 6 ? '${i[6]}' : ''
+  List<(Lesson, String)>? _all;
+
+  /// The lessons and articles that hold the words, found on the phone itself.
+  List<Lesson> findLessons(String q, {int max = 80}) {
+    final words = plain(q).split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return const [];
+    final all = _all ??= [
+      for (final s in series)
+        for (final l in itemsIn(s.sid)) (l, plain('${l.title} ${s.name}'))
     ];
+    final a = [for (final x in all) if (words.every(x.$2.contains)) x.$1];
+    if (a.length < max && words.join().length >= 3) {
+      final have = {for (final l in a) l.src};
+      for (final x in all) {
+        if (a.length >= max) break;
+        if (x.$1.kind == 't' && !have.contains(x.$1.src) && words.every(plain('${_texts[x.$1.post] ?? ''}').contains)) a.add(x.$1);
+      }
+    }
+    return a.take(max).toList();
+  }
+
+  /// The newest thing posted in the sections asked for.
+  List<Lesson> newest(bool Function(Series) want, {int n = 8}) {
+    final all = [
+      for (final s in series)
+        if (want(s)) ...itemsIn(s.sid)
+    ].where((l) => l.title.isNotEmpty).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    return all.take(n).toList();
   }
 
   /// The whole text of an article, as the sheikh wrote it.
-  Future<Map<String, dynamic>?> article(String post) async {
-    try {
-      final r = await http.get(Uri.parse('$kApi/text?p=${Uri.encodeQueryComponent(post)}')).timeout(const Duration(seconds: 20));
-      if (r.statusCode != 200) return null;
-      return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
-    } catch (_) {
-      return null;
-    }
-  }
+  String text(String post) => '${_texts[post] ?? ''}';
 
   Future<Map<String, dynamic>?> stats() async {
     try {
@@ -312,7 +382,10 @@ class Library extends ChangeNotifier {
     }
   }
 
+
   void opened() {
     http.post(Uri.parse('$kApi/open')).timeout(const Duration(seconds: 10)).then((_) {}, onError: (_) {});
   }
 }
+
+Map<String, dynamic> _decode(String s) => jsonDecode(s) as Map<String, dynamic>;

@@ -24,7 +24,8 @@ class Player extends ChangeNotifier {
   DateTime? sleepAt;
   Timer? _sleep;
   int _kept = 0;
-  bool _started = false;
+  bool _started = false, _ended = false;
+  int _turn = 0; // counts what was asked for, so a slow answer to an older touch is left
 
   Lesson? get current => index >= 0 && index < queue.length ? queue[index] : null;
   bool get active => current != null;
@@ -34,7 +35,7 @@ class Player extends ChangeNotifier {
   String titleOf(Lesson l) {
     final s = series;
     if (s == null) return l.title.isEmpty ? 'درس' : l.title;
-    return l.number != null ? '${s.name} - ${l.label(s.name)}' : (l.title.isEmpty ? s.name : l.title);
+    return l.label(s.name);
   }
 
   void _start() {
@@ -45,7 +46,11 @@ class Player extends ChangeNotifier {
       waiting = st.processingState == ProcessingState.loading || st.processingState == ProcessingState.buffering;
       if (st.processingState == ProcessingState.completed) {
         final c = current;
-        if (c != null) Store.I.markHeard(c.src);
+        if (c != null && !_ended) {
+          _ended = true;
+          Store.I.markHeard(c.src);
+          if (hasNext) unawaited(_playAt(index + 1, 0));
+        }
       }
       notifyListeners();
     });
@@ -61,19 +66,6 @@ class Player extends ChangeNotifier {
     _p.bufferedPositionStream.listen((d) => buffered = d);
     _p.durationStream.listen((d) {
       duration = d ?? Duration.zero;
-      notifyListeners();
-    });
-    _p.currentIndexStream.listen((i) {
-      if (i == null || i == index || i >= queue.length) return;
-      final before = current;
-      if (before != null && position.inSeconds > 30 && duration.inSeconds > 0 && position.inSeconds >= duration.inSeconds - 20) {
-        Store.I.markHeard(before.src);
-      }
-      index = i;
-      _kept = 0;
-      problem = null;
-      final c = current, s = series;
-      if (c != null && s != null) Store.I.keepPlace(s.sid, c.src, 0, silent: false);
       notifyListeners();
     });
     _p.errorStream.listen((e) => _failed());
@@ -94,29 +86,32 @@ class Player extends ChangeNotifier {
     if (at < 0) return;
     series = s;
     queue = list;
-    index = at;
+    final from = at0 != null ? at0 + 3 : (resume && !Store.I.heard.contains(first.src) ? (Store.I.places[first.src] ?? 0) : 0);
+    await _playAt(at, from);
+  }
+
+  Future<void> _playAt(int i, int from) async {
+    if (i < 0 || i >= queue.length) return;
+    final turn = ++_turn, l = queue[i], s = series!;
+    index = i;
     problem = null;
     waiting = true;
-    position = Duration.zero;
-    duration = Duration.zero;
+    position = duration = Duration.zero;
     _kept = 0;
     notifyListeners();
-    final from = at0 != null ? at0 + 3 : (resume && !Store.I.heard.contains(first.src) ? (Store.I.places[first.src] ?? 0) : 0);
     try {
-      await _p.setAudioSources(
-        [
-          for (final l in list)
-            AudioSource.uri(Downloads.I.pathOf(l.src) != null ? Uri.file(Downloads.I.pathOf(l.src)!) : Uri.parse(l.audioUrl),
-                tag: MediaItem(id: '${l.src}', title: titleOf(l), album: s.name, artist: kSheikh))
-        ],
-        initialIndex: at,
-        initialPosition: Duration(seconds: from > 5 ? from - 3 : 0),
-      );
+      final f = Downloads.I.pathOf(l.src);
+      final u = f != null ? Uri.file(f) : Uri.parse(await l.address());
+      if (turn != _turn) return;
+      await _p.setAudioSource(AudioSource.uri(u, tag: MediaItem(id: '${l.src}', title: titleOf(l), album: s.name, artist: kSheikh)),
+          initialPosition: Duration(seconds: from > 5 ? from - 3 : 0));
+      if (turn != _turn) return;
+      _ended = false;
       await _p.setSpeed(Store.I.speed);
-      Store.I.keepPlace(s.sid, first.src, from, silent: false);
+      Store.I.keepPlace(s.sid, l.src, from, silent: false);
       unawaited(_p.play());
     } catch (_) {
-      _failed();
+      if (turn == _turn) _failed();
     }
   }
 
@@ -125,7 +120,10 @@ class Player extends ChangeNotifier {
     if (_p.playing) {
       _p.pause();
     } else {
-      if (_p.processingState == ProcessingState.completed) _p.seek(Duration.zero, index: index);
+      if (_p.processingState == ProcessingState.completed) {
+        _ended = false;
+        _p.seek(Duration.zero);
+      }
       _p.play();
     }
   }
@@ -138,21 +136,20 @@ class Player extends ChangeNotifier {
 
   void jump(int seconds) => seek(position + Duration(seconds: seconds));
   void next() {
-    if (hasNext) _p.seek(Duration.zero, index: index + 1);
+    if (hasNext) _playAt(index + 1, 0);
   }
 
   void prev() {
     if (position.inSeconds > 5 || !hasPrev) {
       _p.seek(Duration.zero);
     } else {
-      _p.seek(Duration.zero, index: index - 1);
+      _playAt(index - 1, 0);
     }
   }
 
   void goTo(int i) {
     if (i >= 0 && i < queue.length) {
-      _p.seek(Duration.zero, index: i);
-      _p.play();
+      _playAt(i, 0);
     }
   }
 
@@ -180,6 +177,7 @@ class Player extends ChangeNotifier {
   Future<void> close() async {
     _sleep?.cancel();
     sleepAt = null;
+    _turn++;
     final c = current, s = series;
     if (c != null && s != null) Store.I.keepPlace(s.sid, c.src, position.inSeconds, silent: false);
     await _p.stop();

@@ -42,10 +42,6 @@ class _SeriesPageState extends State<SeriesPage> {
   Future<void> _play(Lesson l) async {
     if (await openOther(context, l)) return;
     if (!mounted) return;
-    if (!l.playable) {
-      toast(context, 'هذا الدرس يُضاف إلى التطبيق قريبًا.');
-      return;
-    }
     final p = Player.I;
     if (p.current?.src == l.src) {
       p.toggle();
@@ -59,11 +55,8 @@ class _SeriesPageState extends State<SeriesPage> {
     if (all == null) return;
     final can = all.where((l) => l.playable).toList();
     if (can.isEmpty) {
-      if (all.isNotEmpty && all.first.kind != 'a') {
-        openOther(context, all.first);
-        return;
-      }
-      toast(context, 'دروس هذه السلسلة تُضاف إلى التطبيق قريبًا.', bad: true);
+      final next = all.where((l) => !Store.I.heard.contains(l.src));
+      if (all.isNotEmpty) openOther(context, next.isEmpty ? all.first : next.first);
       return;
     }
     // where he stopped in this series, or its first lesson he has not finished
@@ -92,7 +85,7 @@ class _SeriesPageState extends State<SeriesPage> {
               final on = Store.I.favSeries.contains(s.sid);
               return IconButton(
                 tooltip: 'المفضلة',
-                icon: Icon(on ? CupertinoIcons.star_fill : CupertinoIcons.star, color: on ? kGoldLight : Colors.white),
+                icon: Icon(on ? CupertinoIcons.star_fill : CupertinoIcons.star, color: on ? kGold : inkOf(context)),
                 onPressed: () {
                   HapticFeedback.selectionClick();
                   final now = Store.I.toggleSeries(s.sid);
@@ -104,7 +97,7 @@ class _SeriesPageState extends State<SeriesPage> {
           IconButton(
             tooltip: 'مشاركة',
             icon: const Icon(CupertinoIcons.share),
-            onPressed: () => Share.share('${s.name}\n${s.who}\n${lessonsOf(s.n)}\n${seriesLink(s.sid)}'),
+            onPressed: () => Share.share('${s.name}\n${itemsOf(s.n, s.who)}\n$kSheikh\n$kSite'),
           ),
           const SizedBox(width: 6),
         ],
@@ -119,7 +112,7 @@ class _SeriesPageState extends State<SeriesPage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SeriesMark(s, size: 84),
+                  SeriesMark(s, size: 72),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -129,11 +122,11 @@ class _SeriesPageState extends State<SeriesPage> {
                         InkWell(
                           borderRadius: BorderRadius.circular(8),
                           onTap: Library.I.byName[s.who] == null ? null : () => push(context, SheikhPage(Library.I.byName[s.who]!)),
-                          child: Text(s.who, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: tone, height: 1.5)),
+                          child: Text(s.who == 'المنشورات' ? 'المقالات' : s.who, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: tone, height: 1.5)),
                         ),
                       ],
                       const SizedBox(height: 4),
-                      Text([lessonsOf(s.n), if (s.length > 0) span(s.length)].join(' · '), style: TextStyle(fontSize: 13, color: mutedOf(context))),
+                      Text([itemsOf(s.n, s.who), if (s.length > 0) span(s.length)].join(' · '), style: TextStyle(fontSize: 13, color: mutedOf(context))),
                     ]),
                   ),
                 ]),
@@ -141,8 +134,10 @@ class _SeriesPageState extends State<SeriesPage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
                 child: SoftButton(
-                  label: Store.I.recent.any((r) => r['sid'] == s.sid) ? 'تابع الاستماع' : 'استمع من البداية',
-                  icon: CupertinoIcons.play_fill,
+                  label: s.who == 'المنشورات' || s.who == 'المؤلفات'
+                      ? 'ابدأ القراءة'
+                      : (Store.I.recent.any((r) => r['sid'] == s.sid) || (all ?? const <Lesson>[]).any((l) => Store.I.heard.contains(l.src)) ? 'تابع الاستماع' : 'استمع من البداية'),
+                  icon: s.who == 'المنشورات' || s.who == 'المؤلفات' ? CupertinoIcons.book_fill : CupertinoIcons.play_fill,
                   onTap: all == null ? null : _playAll,
                 ),
               ),
@@ -151,8 +146,14 @@ class _SeriesPageState extends State<SeriesPage> {
               else if (all.isEmpty)
                 const SizedBox(height: 260, child: Nothing(CupertinoIcons.waveform, 'لم تُضف دروس هذه السلسلة بعد.'))
               else ...[
-                _Avail(s, all),
-                const SizedBox(height: 10),
+                if (all.any((l) => !l.playable && !l.readable))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(26, 6, 26, 10),
+                    child: Text(s.who == 'المؤلفات' ? 'يُفتح الملف في قناة الشيخ على تيليجرام.' : 'ما عليه علامة الإرسال يُفتح في قناة الشيخ على تيليجرام.',
+                        style: TextStyle(fontSize: 12.6, height: 1.6, color: mutedOf(context))),
+                  )
+                else
+                  const SizedBox(height: 10),
                 RowsCard(indent: 64, children: [
                   for (final l in all) _row(l, cur?.src == l.src),
                 ]),
@@ -168,7 +169,7 @@ class _SeriesPageState extends State<SeriesPage> {
     final tone = toneOf(context);
     final heard = Store.I.heard.contains(l.src);
     final place = Store.I.places[l.src] ?? 0;
-    final sub = <String>[if (l.length.isNotEmpty) l.length, if (l.day.isNotEmpty) l.day, if (place > 20 && !heard && !on) 'وقفت عند ${clock(place)}'];
+    final sub = <String>[if (l.number != null && l.title.isNotEmpty && isLessonSection(widget.s.who)) 'الدرس ${l.number}', if (l.length.isNotEmpty) l.length, if (l.day.isNotEmpty) l.day, if (place > 20 && !heard && !on) 'وقفت عند ${clock(place)}'];
     final name = l.label(widget.s.name);
     return Builder(
       builder: (ctx) => InkWell(
@@ -188,7 +189,7 @@ class _SeriesPageState extends State<SeriesPage> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(name,
-                    maxLines: 2,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 15.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? tone : null, height: 1.45)),
                 if (sub.isNotEmpty) ...[
@@ -209,39 +210,6 @@ class _SeriesPageState extends State<SeriesPage> {
             ),
           ]),
         ),
-      ),
-    );
-  }
-}
-
-/// How much of the series is in the app, said plainly before its lessons.
-class _Avail extends StatelessWidget {
-  final Series s;
-  final List<Lesson> all;
-  const _Avail(this.s, this.all);
-  @override
-  Widget build(BuildContext context) {
-    final can = all.where((l) => l.playable).length, n = all.length;
-    final full = can == n, none = can == 0;
-    final c = full ? kGreen : (none ? mutedOf(context) : toneOf(context));
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-        decoration: BoxDecoration(color: c.withValues(alpha: isDark(context) ? 0.14 : 0.08), borderRadius: BorderRadius.circular(20)),
-        child: Row(children: [
-          AvailRing(s, size: 34, known: n == 0 ? 0 : can / n),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(full ? 'كل دروسها في التطبيق' : (none ? 'تُضاف إلى التطبيق قريبًا' : 'في التطبيق $can من $n'),
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: c, height: 1.4)),
-              if (!full)
-                Text(none ? 'دروس هذه السلسلة لم تُنقل إلى التطبيق بعد، والنقل مستمر.' : 'الدرس الذي عليه علامة الساعة يُضاف قريبًا.',
-                    style: TextStyle(fontSize: 12.3, height: 1.6, color: mutedOf(context))),
-            ]),
-          ),
-        ]),
       ),
     );
   }

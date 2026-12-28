@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 
 import '../data/api.dart';
 import '../services/player.dart';
-import 'assistant.dart';
 import 'kit.dart';
 import 'parts.dart';
 import 'series_page.dart';
@@ -36,7 +35,7 @@ class _SearchPageState extends State<SearchPage> {
     setState(() {});
     _wait?.cancel();
     final q = v.trim();
-    if (q.length < 3) {
+    if (q.length < 2) {
       setState(() {
         _lessons = [];
         _asking = false;
@@ -44,11 +43,11 @@ class _SearchPageState extends State<SearchPage> {
       return;
     }
     setState(() => _asking = true);
-    _wait = Timer(const Duration(milliseconds: 550), () async {
+    _wait = Timer(const Duration(milliseconds: 250), () async {
       _asked = q;
       List<Lesson> got = const [];
       try {
-        got = await Library.I.findLessons(q);
+        got = Library.I.findLessons(q);
       } catch (_) {}
       if (!mounted || _asked != q) return;
       setState(() {
@@ -63,10 +62,6 @@ class _SearchPageState extends State<SearchPage> {
     if (s == null) return;
     if (await openOther(context, l)) return;
     if (!mounted) return;
-    if (!l.playable) {
-      toast(context, 'هذا الدرس يُضاف إلى التطبيق قريبًا.');
-      return;
-    }
     try {
       final all = await Library.I.lessonsOfSeries(s.sid);
       await Player.I.open(s, all, all.firstWhere((x) => x.src == l.src, orElse: () => l));
@@ -89,21 +84,7 @@ class _SearchPageState extends State<SearchPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-            child: SearchPill(controller: _q, hint: 'سلسلة أو عنوان درس', onChanged: _changed),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-            child: Sheet(
-              margin: EdgeInsets.zero,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              onTap: () => pushOver(context, AssistantPage(first: q.length >= 3 ? q : '')),
-              child: Row(children: [
-                const IconSquare(CupertinoIcons.lightbulb_fill, color: Color(0xFFFFB300), size: 38),
-                const SizedBox(width: 12),
-                Expanded(child: Text(q.length >= 3 ? 'اسأل المساعد عن «$q»' : 'اسأل المساعد بكلامك', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
-                Icon(CupertinoIcons.chevron_left, size: 17, color: mutedOf(context)),
-              ]),
-            ),
+            child: SearchPill(controller: _q, hint: 'ابحث في الدروس والخطب والمقالات', onChanged: _changed),
           ),
           if (q.length < 2)
             const SizedBox(height: 320, child: Nothing(CupertinoIcons.search, 'اكتب اسم كتاب أو موضوع.'))
@@ -121,7 +102,7 @@ class _SearchPageState extends State<SearchPage> {
             if (_asking)
               const Padding(padding: EdgeInsets.all(30), child: Waiting())
             else if (_lessons.isNotEmpty) ...[
-              const SectionHead('الدروس'),
+              const SectionHead('الدروس والخطب والمقالات'),
               RowsCard(indent: 64, children: [
                 for (final l in _lessons)
                   InkWell(

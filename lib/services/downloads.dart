@@ -66,12 +66,12 @@ class Downloads extends ChangeNotifier {
     return '${(b / 1024).ceil()} كيلو';
   }
 
-  static const _ext = {'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/amr': 'amr', 'audio/3gpp': '3gp'};
+  static const _ext = {'video/mp4': 'mp4', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/amr': 'amr', 'audio/3gpp': '3gp'};
 
   /// Brings the lesson to the phone. Returns null when it is kept, or a short reason when it is not.
   Future<String?> fetch(Lesson l, Series s) async {
     if (kIsWeb) return 'التنزيل يعمل في تطبيق الجوال.';
-    if (!l.playable) return 'هذا الدرس يُضاف إلى التطبيق قريبًا.';
+    if (!l.playable) return 'هذا الدرس يُسمع في قناة الشيخ.';
     if (has(l.src)) return null;
     if (busy.containsKey(l.src)) return null;
     if (_dir.isEmpty) return 'تعذّر الوصول إلى مساحة الجوال.';
@@ -82,7 +82,7 @@ class Downloads extends ChangeNotifier {
     final client = http.Client();
     IOSink? out;
     try {
-      final r = await client.send(http.Request('GET', Uri.parse(l.audioUrl))).timeout(const Duration(seconds: 40));
+      final r = await client.send(http.Request('GET', Uri.parse(await l.address()))).timeout(const Duration(seconds: 40));
       if (r.statusCode == 413) return 'هذا الدرس أكبر من أن يُنزَّل الآن.';
       if (r.statusCode != 200) return 'تعذّر تنزيل الدرس الآن. جرّب بعد قليل.';
       final total = r.contentLength ?? 0;
@@ -110,7 +110,7 @@ class Downloads extends ChangeNotifier {
         'sid': s.sid,
         'n': l.number,
         'm': l.msg,
-        't': l.number != null ? '${s.name} - ${l.label(s.name)}' : (l.title.isEmpty ? s.name : l.title),
+        't': l.label(s.name),
         'who': s.who,
         'size': got,
         'file': name,

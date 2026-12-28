@@ -5,7 +5,7 @@ import '../data/api.dart';
 import 'kit.dart';
 import 'parts.dart';
 
-/// One sheikh: his name, how much of his is here, and his series.
+/// One section: how much is in it, a box to find something in it, and its series.
 class SheikhPage extends StatefulWidget {
   final Sheikh s;
   const SheikhPage(this.s, {super.key});
@@ -15,7 +15,6 @@ class SheikhPage extends StatefulWidget {
 
 class _SheikhPageState extends State<SheikhPage> {
   final _q = TextEditingController();
-  int _order = 0; // 0 most lessons, 1 newest, 2 by name
 
   @override
   void dispose() {
@@ -25,71 +24,35 @@ class _SheikhPageState extends State<SheikhPage> {
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.s;
-    final words = plain(_q.text).split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    final list = s.series.where((x) => words.every(x.key.contains)).toList();
-    if (_order == 1) list.sort((a, b) => b.newest.compareTo(a.newest));
-    if (_order == 2) list.sort((a, b) => a.name.compareTo(b.name));
+    final s = Library.I.byName[widget.s.name] ?? widget.s;
+    final q = _q.text.trim();
+    final words = plain(q).split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final found = q.length < 2
+        ? const <Lesson>[]
+        : [for (final x in s.series) for (final l in Library.I.itemsIn(x.sid)) if (words.every(plain('${l.title} ${x.name}').contains)) l].take(80).toList();
     final total = s.series.fold<int>(0, (a, x) => a + x.length);
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(title: Text(s.name == 'المنشورات' ? 'المقالات' : s.name)),
       body: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: EdgeInsets.only(bottom: barRoom(context)),
         children: [
-          const SizedBox(height: 4),
-          Center(child: SectionMark(s.short, size: 92)),
-          const SizedBox(height: 14),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28),
-            child: Text(s.name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, height: 1.5)),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+            child: SearchPill(controller: _q, hint: 'ابحث في هذا القسم', autofocus: false, onChanged: (_) => setState(() {})),
           ),
-          const SizedBox(height: 14),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(children: [
-              _Figure(fig(s.series.length), 'سلسلة'),
-              const SizedBox(width: 10),
-              _Figure(fig(s.lessons), 'درس'),
-              if (total > 0) ...[
-                const SizedBox(width: 10),
-                _Figure(total >= 3600 ? fig(total ~/ 3600) : '${total ~/ 60}', total >= 3600 ? 'ساعة' : 'دقيقة'),
-              ],
-            ]),
+            padding: const EdgeInsets.fromLTRB(26, 2, 26, 12),
+            child: Text([itemsOf(s.lessons, s.name), seriesOf(s.series.length), if (total > 0) span(total)].join(' · '), style: TextStyle(fontSize: 13.2, color: mutedOf(context))),
           ),
-          if (s.series.length > 6) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-              child: SearchPill(controller: _q, hint: 'ابحث في سلاسل القسم', autofocus: false, onChanged: (_) => setState(() {})),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: LensTabs(items: const ['الأكثر دروسًا', 'الأحدث', 'بالاسم'], selected: _order, onChanged: (i) => setState(() => _order = i)),
-            ),
-          ],
-          const SizedBox(height: 16),
-          if (list.isEmpty)
-            const SizedBox(height: 200, child: Nothing(CupertinoIcons.search, 'لا توجد سلسلة بهذا الاسم.'))
+          if (q.length < 2)
+            RowsCard(indent: 73, children: [for (final x in s.series) SeriesTile(x, showSheikh: false)])
+          else if (found.isEmpty)
+            const SizedBox(height: 240, child: Nothing(CupertinoIcons.search, 'لا يوجد ما يطابق بحثك في هذا القسم.'))
           else
-            RowsCard(children: [for (final x in list) SeriesTile(x, showSheikh: false)]),
+            RowsCard(indent: 64, children: [for (final l in found) LessonRow(l)]),
         ],
       ),
     );
   }
-}
-
-class _Figure extends StatelessWidget {
-  final String n, label;
-  const _Figure(this.n, this.label);
-  @override
-  Widget build(BuildContext context) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: BoxDecoration(color: isDark(context) ? const Color(0xFF1C1C1E) : Colors.white, borderRadius: BorderRadius.circular(22)),
-          child: Column(children: [
-            Text(n, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: toneOf(context), height: 1.2)),
-            const SizedBox(height: 2),
-            Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: mutedOf(context))),
-          ]),
-        ),
-      );
 }

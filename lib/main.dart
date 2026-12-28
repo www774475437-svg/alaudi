@@ -7,17 +7,22 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'data/api.dart';
 import 'services/account.dart';
 import 'services/downloads.dart';
-import 'services/live.dart';
 import 'services/notice.dart';
+import 'services/notify.dart';
+import 'services/prayer.dart';
+import 'services/push.dart';
 import 'services/store.dart';
+import 'ui/adhkar.dart';
+import 'ui/ask_tab.dart';
 import 'ui/home.dart';
 import 'ui/kit.dart';
 import 'ui/library_tab.dart';
-import 'ui/live_tab.dart';
 import 'ui/more.dart';
 import 'ui/nav.dart';
 import 'ui/parts.dart' show openLink;
 import 'ui/player_ui.dart';
+import 'ui/prayer_page.dart';
+import 'ui/quran.dart';
 import 'ui/search.dart';
 import 'ui/sheikhs_tab.dart';
 import 'ui/staff.dart' show inviteOf, useInvite;
@@ -29,7 +34,6 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Store.I.load();
   await Downloads.I.load();
-  Lives.I.start();
   try {
     await JustAudioBackground.init(
       androidNotificationChannelId: 'com.abualathari.alaudi.audio',
@@ -42,6 +46,9 @@ Future<void> main() async {
   Library.I.opened();
   Account.I.init();
   Notice.I.start();
+  Prayer.instance.load();
+  Notify.I.start().then((_) => Prayer.instance.scheduleAlerts());
+  Push.I.start();
   runApp(const AlaudiApp());
 }
 
@@ -55,6 +62,7 @@ class AlaudiApp extends StatelessWidget {
           return MaterialApp(
             title: 'الشيخ موفق العودي',
             debugShowCheckedModeBanner: false,
+            scrollBehavior: const MaterialScrollBehavior().copyWith(scrollbars: false),
             locale: const Locale('ar'),
             supportedLocales: const [Locale('ar')],
             localizationsDelegates: const [
@@ -103,6 +111,12 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    // a touched notification opens what it speaks of
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      void go(Widget page) => _nav.currentState?.push(MaterialPageRoute(builder: (_) => page));
+      Notify.I.attach((w) => switch (w) { 'adhkar' => go(const AdhkarPage()), 'quran' => go(const QuranPage()), 'prayer' => go(const PrayerPage()), _ => _show(1) });
+      Push.I.attach((d) => _show(d['tab'] == 'ask' ? 2 : 0));
+    });
     // a one-time supervisor link opened on the website: ?join=...
     final token = inviteOf(Uri.base.queryParameters['join'] ?? '');
     if (token != null) {
@@ -156,16 +170,13 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
             onNotification: _onScroll,
             child: Navigator(
               key: _nav,
-              onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => _Tabs(key: _tabs, onAllSheikhs: () => _show(1))),
+              onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => _Tabs(key: _tabs, onTab: _show)),
             ),
           ),
           bottomNavigationBar: SafeArea(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const MiniPlayer(),
-              ListenableBuilder(
-                listenable: Lives.I,
-                builder: (context, _) => NavBar(
-                liveOn: Lives.I.live.isNotEmpty,
+              NavBar(
                 selected: _i,
                 collapsed: _small,
                 onExpand: () => setState(() => _small = false),
@@ -174,7 +185,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                   final nav = _nav.currentState;
                   nav?.push(MaterialPageRoute(builder: (_) => const SearchPage()));
                 },
-              )),
+              ),
             ]),
           ),
         ),
@@ -182,8 +193,8 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
 }
 
 class _Tabs extends StatefulWidget {
-  final VoidCallback onAllSheikhs;
-  const _Tabs({super.key, required this.onAllSheikhs});
+  final ValueChanged<int> onTab;
+  const _Tabs({super.key, required this.onTab});
   @override
   State<_Tabs> createState() => _TabsState();
 }
@@ -216,20 +227,20 @@ class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) => Scaffold(
         body: AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.light,
+          value: isDark(context) ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
           child: Stack(children: [
             Positioned.fill(child: FadeTransition(
           opacity: _fade,
           child: IndexedStack(index: _i, children: [
-            HomeTab(onAllSheikhs: widget.onAllSheikhs, controller: _scroll[0]),
-            SheikhsTab(controller: _scroll[1]),
-            LiveTab(controller: _scroll[2]),
+            HomeTab(onTab: widget.onTab, controller: _scroll[0]),
+            LessonsTab(controller: _scroll[1]),
+            AskTab(controller: _scroll[2]),
             LibraryTab(controller: _scroll[3]),
             MoreTab(controller: _scroll[4]),
           ]),
             )),
-            // the clock keeps the poster's ground under it while the page moves
-            Positioned(top: 0, left: 0, right: 0, height: MediaQuery.of(context).padding.top, child: ColoredBox(color: isDark(context) ? kMaroonDark : kMaroon)),
+            // a ground under the clock while the page moves
+            Positioned(top: 0, left: 0, right: 0, height: MediaQuery.of(context).padding.top, child: ColoredBox(color: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: .94))),
           ]),
         ),
       );

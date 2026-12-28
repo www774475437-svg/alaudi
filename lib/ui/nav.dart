@@ -13,20 +13,18 @@ class NavBar extends StatefulWidget {
   final VoidCallback onAdd;
   final bool collapsed;
   final VoidCallback onExpand;
-  final bool liveOn;
   const NavBar(
       {super.key,
       required this.selected,
       required this.onTap,
       required this.onAdd,
       required this.collapsed,
-      required this.onExpand,
-      this.liveOn = false});
+      required this.onExpand});
 
   static const List<(IconData, String)> items = [
     (CupertinoIcons.house_fill, 'الرئيسية'),
-    (CupertinoIcons.square_stack_3d_up_fill, 'الأقسام'),
-    (CupertinoIcons.dot_radiowaves_left_right, 'البث'),
+    (CupertinoIcons.mic_fill, 'الدروس'),
+    (CupertinoIcons.question_circle_fill, 'اسأل الشيخ'),
     (CupertinoIcons.bookmark_fill, 'مكتبتي'),
     (CupertinoIcons.square_grid_2x2_fill, 'المزيد'),
   ];
@@ -103,19 +101,6 @@ class _NavBarState extends State<NavBar> {
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Stack(clipBehavior: Clip.none, children: [
                   _Mark(icon: items[i].$1, color: on ? tone : idle, bump: i == cur ? _gen + 1 : 0),
-                  if (i == 2 && widget.liveOn)
-                    PositionedDirectional(
-                      top: -2,
-                      end: -5,
-                      child: Pulse(
-                        low: 0.6,
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(color: kRed, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)),
-                        ),
-                      ),
-                    ),
                 ]),
                 const SizedBox(height: 2),
                 FittedBox(

@@ -8,8 +8,7 @@ m = manifest.read_text(encoding="utf-8")
 m = re.sub(r'android:label="[^"]*"', 'android:label="الشيخ موفق العودي"', m, count=1)
 for p in ["android.permission.INTERNET", "android.permission.WAKE_LOCK", "android.permission.FOREGROUND_SERVICE",
           "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK", "android.permission.POST_NOTIFICATIONS",
-          "android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS", "android.permission.ACCESS_NETWORK_STATE",
-          "android.permission.BLUETOOTH", "android.permission.BLUETOOTH_CONNECT"]:
+          "android.permission.ACCESS_NETWORK_STATE", "android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.VIBRATE"]:
     if p not in m:
         m = m.replace("<application", f'<uses-permission android:name="{p}"/>\n    <application', 1)
 if "android.intent.action.VIEW" not in m.split("<application")[0]:
@@ -24,11 +23,24 @@ if "com.ryanheise.audioservice.AudioService\"" not in m:
             <intent-filter><action android:name="android.intent.action.MEDIA_BUTTON"/></intent-filter>
         </receiver>
     </application>''', 1)
+# the reminders come at their time, and again after the phone is restarted
+if "ScheduledNotificationReceiver" not in m:
+    m = m.replace("</application>", '''    <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+    </application>''', 1)
 manifest.write_text(m, encoding="utf-8")
 
 kts = Path("android/app/build.gradle.kts")
 g = kts.read_text(encoding="utf-8")
 g = g.replace("minSdk = flutter.minSdkVersion", "minSdk = maxOf(flutter.minSdkVersion, 23)")
+g = re.sub(r"compileOptions\s*\{", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", g, count=1)
+g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
 # the release key: kept hidden on the build machine, never in the code
 import os
 key, pw = os.environ.get("KEY_PATH"), os.environ.get("KEY_PASS")

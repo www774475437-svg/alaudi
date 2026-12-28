@@ -30,7 +30,8 @@ void pushOver(BuildContext c, Widget page) => Navigator.of(c, rootNavigator: tru
 class SectionHead extends StatelessWidget {
   final String title;
   final VoidCallback? onAll;
-  const SectionHead(this.title, {super.key, this.onAll});
+  final int count;
+  const SectionHead(this.title, {super.key, this.onAll, this.count = 0});
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(22, 18, 14, 8),
@@ -41,7 +42,7 @@ class SectionHead extends StatelessWidget {
               onPressed: onAll,
               style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Text('الكل'),
+                Text(count > 0 ? 'الكل $count' : 'الكل'),
                 const SizedBox(width: 2),
                 Icon(CupertinoIcons.chevron_left, size: 14, color: toneOf(context)),
               ]),
@@ -77,48 +78,13 @@ class Sheet extends StatelessWidget {
   }
 }
 
-/// The square that stands for a series: a plain tile like the rows of the iPhone's settings, with a
-/// sign and a colour taken from what the series is about, so a list of them does not look all alike.
+/// The square that stands for a series: the sign of its section in the app's tone.
 class SeriesMark extends StatelessWidget {
   final Series s;
   final double size;
-  const SeriesMark(this.s, {super.key, this.size = 54});
-
-  static const _kinds = <(List<String>, IconData, int)>[
-    (['المصحف', 'تلاو', 'ختم', 'مرتل'], CupertinoIcons.bookmark_fill, 0xFF34A56F),
-    (['تجويد', 'روايه', 'القراءات', 'ضبط', 'الجزريه', 'تحفه الاطفال'], CupertinoIcons.waveform, 0xFF30B0C7),
-    (['تفسير', 'التنزيل', 'سوره', 'علوم القران', 'التبيان'], CupertinoIcons.text_quote, 0xFF5856D6),
-    (['صحيح', 'حديث', 'بلوغ', 'رياض', 'الاربعين', 'مسند', 'سنن', 'عمده الاحكام', 'مصطلح', 'الجرح', 'البيقونيه', 'نخبه'], CupertinoIcons.doc_text_fill, 0xFFFF9500),
-    (['توحيد', 'عقيد', 'الاصول الثلاثه', 'الواسطيه', 'السنه', 'الايمان', 'كشف الشبهات', 'لمعه', 'الطحاويه', 'القواعد الاربع'], CupertinoIcons.shield_fill, 0xFF007AFF),
-    (['فقه', 'الصلاه', 'الصيام', 'الزكاه', 'الحج', 'الطهاره', 'زاد', 'الدرر البهيه', 'البيوع', 'النكاح', 'المواريث', 'الفرائض', 'احكام'], CupertinoIcons.square_list_fill, 0xFF8E6B3A),
-    (['نحو', 'الاجروميه', 'الفيه', 'صرف', 'بلاغه', 'اللغه', 'قطر الندي', 'ملحه', 'الاعراب', 'املاء'], CupertinoIcons.text_alignright, 0xFFAF52DE),
-    (['سيره', 'تاريخ', 'قصص', 'الصحابه', 'تراجم', 'البدايه'], CupertinoIcons.clock_fill, 0xFFA2845E),
-    (['خطب', 'خطبه', 'الجمعه', 'العيد'], CupertinoIcons.speaker_2_fill, 0xFFFF3B30),
-    (['فتاو', 'اسئله', 'اجوبه', 'سؤال'], CupertinoIcons.question_circle_fill, 0xFF32ADE6),
-    (['محاضر', 'كلمه', 'كلمات', 'نصيحه', 'نصائح', 'موعظه', 'مواعظ', 'لقاء', 'وصايا'], CupertinoIcons.lightbulb_fill, 0xFFFFB300),
-    (['اداب', 'اخلاق', 'تزكيه', 'الرقائق', 'الزهد', 'حليه طالب'], CupertinoIcons.leaf_arrow_circlepath, 0xFF30A46C),
-    (['شعر', 'قصيده', 'منظومه', 'نونيه', 'لاميه', 'متن'], CupertinoIcons.pencil_outline, 0xFF636E7B),
-  ];
-  static const _plain = [0xFF8E8E93, 0xFF636E7B, 0xFF7A6652, 0xFF5E7A8A];
-
-  (IconData, Color) get _look {
-    if (s.isQuran && !_kinds.skip(1).any((k) => k.$1.any(s.key.contains))) return (_kinds[0].$2, Color(_kinds[0].$3));
-    for (final k in _kinds) {
-      if (k.$1.any(s.key.contains)) return (k.$2, Color(k.$3));
-    }
-    return (CupertinoIcons.headphones, Color(_plain[s.sid % _plain.length]));
-  }
-
+  const SeriesMark(this.s, {super.key, this.size = 52});
   @override
-  Widget build(BuildContext context) {
-    final l = _look;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: l.$2, borderRadius: BorderRadius.circular(size * 0.27)),
-      child: Icon(l.$1, color: Colors.white, size: size * 0.52),
-    );
-  }
+  Widget build(BuildContext context) => SectionMark(s.who, size: size);
 }
 
 /// One series in a list.
@@ -135,24 +101,64 @@ class SeriesTile extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           child: Row(children: [
-            SeriesMark(s, size: 50),
+            SeriesMark(s, size: 46),
             const SizedBox(width: 13),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(s.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.45)),
                 const SizedBox(height: 3),
                 Text(
-                    [if (showSheikh && s.who.isNotEmpty) s.who, lessonsOf(s.n), if (s.length > 0) span(s.length)].join(' · '),
+                    [if (showSheikh && s.who.isNotEmpty) s.who, itemsOf(s.n, s.who), if (s.length > 0) span(s.length)].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12.8, color: mutedOf(context), height: 1.4)),
               ]),
             ),
             const SizedBox(width: 8),
-            AvailRing(s, size: 34),
+            Icon(CupertinoIcons.chevron_left, size: 16, color: mutedOf(context).withValues(alpha: .6)),
           ]),
         ),
       );
+}
+
+/// One lesson, sermon or article wherever it shows outside its own series: a touch plays or opens it.
+class LessonRow extends StatelessWidget {
+  final Lesson l;
+  final bool showSeries;
+  const LessonRow(this.l, {super.key, this.showSeries = true});
+  @override
+  Widget build(BuildContext context) {
+    final s = Library.I.byId[l.sid];
+    if (s == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: Listenable.merge([Player.I, Store.I]),
+      builder: (context, _) {
+        final on = Player.I.current?.src == l.src;
+        return InkWell(
+          onTap: () async {
+            HapticFeedback.selectionClick();
+            if (on) return Player.I.toggle();
+            if (await openOther(context, l)) return;
+            await Player.I.open(s, Library.I.itemsIn(s.sid), l);
+          },
+          onLongPress: () => push(context, SeriesPage(s)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(children: [
+              LessonDot(kind: l.kind, playable: l.playable, on: on, heard: Store.I.heard.contains(l.src)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(l.label(s.name), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.3, fontWeight: FontWeight.w700, height: 1.5, color: on ? toneOf(context) : null)),
+                  Text([if (showSeries) s.name, if (l.length.isNotEmpty) l.length].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.6, color: mutedOf(context))),
+                ]),
+              ),
+            ]),
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// A list of rows inside one white card, with thin lines between them.
@@ -199,7 +205,7 @@ class SheikhTile extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(s.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.45)),
                 const SizedBox(height: 3),
-                Text('${seriesOf(s.series.length)} · ${lessonsOf(s.lessons)}', style: TextStyle(fontSize: 12.8, color: mutedOf(context))),
+                Text('${seriesOf(s.series.length)} · ${itemsOf(s.lessons, s.name)}', style: TextStyle(fontSize: 12.8, color: mutedOf(context))),
               ]),
             ),
             Icon(CupertinoIcons.chevron_left, size: 17, color: mutedOf(context)),
@@ -316,53 +322,10 @@ Future<void> resumeRecent(BuildContext c, Map<String, dynamic> r) async {
   }
 }
 
-/// The page of a lesson or a series on the site: it opens for anyone, with the app or without it.
-String lessonLink(int src) => '$kApi/l/$src';
-String seriesLink(int sid) => '$kApi/s/$sid';
 
-String lessonName(Series s, Lesson l) => l.number != null ? '${s.name} - ${l.label(s.name)}' : (l.title.isEmpty ? s.name : l.title);
+String lessonName(Series s, Lesson l) => isLessonSection(s.who) || l.title.isEmpty ? '${s.name}: ${l.label(s.name)}' : l.title;
 
-void shareLesson(Series s, Lesson l) => Share.share('${lessonName(s, l)}\n${s.who}\n${lessonLink(l.src)}');
-
-/// A small ring that says how much of the series can be heard inside the app.
-class AvailRing extends StatelessWidget {
-  final Series s;
-  final double size;
-  final double? known; // the true share, when the lessons themselves were counted
-  const AvailRing(this.s, {super.key, this.size = 36, this.known});
-  @override
-  Widget build(BuildContext context) {
-    final part = known ?? (s.n <= 0 ? 0.0 : (s.pub / s.n).clamp(0.0, 1.0));
-    final full = part >= 0.999, none = part <= 0;
-    final c = full ? kGreen : (none ? mutedOf(context) : toneOf(context));
-    final pc = (part * 100).round().clamp(none ? 0 : 1, full ? 100 : 99);
-    return Tooltip(
-      message: full ? 'كل دروسها في التطبيق' : (none ? 'تُضاف إلى التطبيق قريبًا' : 'في التطبيق $pc% من دروسها'),
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: Stack(alignment: Alignment.center, children: [
-          SizedBox(
-            width: size - 3,
-            height: size - 3,
-            child: CircularProgressIndicator(
-              value: full ? 1 : part,
-              strokeWidth: 3,
-              strokeCap: StrokeCap.round,
-              color: c,
-              backgroundColor: c.withValues(alpha: isDark(context) ? 0.2 : 0.14),
-            ),
-          ),
-          full
-              ? Icon(CupertinoIcons.checkmark_alt, size: size * 0.46, color: c)
-              : none
-                  ? Icon(CupertinoIcons.clock, size: size * 0.42, color: c)
-                  : Text('$pc', style: TextStyle(fontSize: size * 0.31, fontWeight: FontWeight.w800, color: c, height: 1)),
-        ]),
-      ),
-    );
-  }
-}
+void shareLesson(Series s, Lesson l) => Share.share('${lessonName(s, l)}\n$kSheikh\n${l.telegram}');
 
 /// The round sign before a lesson, the same shape everywhere: it plays, it is heard, it is kept on the
 /// phone, or it is not in the app yet.
@@ -374,8 +337,8 @@ class LessonDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = toneOf(context);
-    final other = kind != 'a';
-    final c = other ? tone : (!playable ? mutedOf(context) : (heard ? kGreen : tone));
+    final other = kind == 't' || kind == 'f';
+    final c = !other && heard ? kGreen : tone;
     return SizedBox(
       width: 38,
       height: 38,
@@ -390,8 +353,8 @@ class LessonDot extends StatelessWidget {
                 : Icon(
                     kind == 't'
                         ? CupertinoIcons.doc_text
-                        : (kind == 'f' ? CupertinoIcons.book : (!playable ? CupertinoIcons.clock : (heard ? CupertinoIcons.checkmark_alt : CupertinoIcons.play_fill))),
-                    size: other || !playable ? 18 : (heard ? 19 : 15),
+                        : (kind == 'f' ? CupertinoIcons.book : (heard ? CupertinoIcons.checkmark_alt : (playable ? CupertinoIcons.play_fill : CupertinoIcons.paperplane))),
+                    size: other ? 18 : (heard ? 19 : (playable ? 15 : 17)),
                     color: c),
           ),
         ),
@@ -503,10 +466,11 @@ Future<void> playKept(BuildContext c, int src, Map<String, dynamic> m, {int? at}
     final all = await Library.I.lessonsOfSeries(s.sid);
     final l = all.firstWhere((x) => x.src == src, orElse: () => all.first);
     if (!c.mounted) return;
-    if (l.src != src || !l.playable) {
-      toast(c, 'هذا الدرس يُضاف إلى التطبيق قريبًا.');
+    if (l.src != src) {
+      toast(c, 'لم يعد هذا الدرس في القائمة.', bad: true);
       return;
     }
+    if (await openOther(c, l)) return;
     await Player.I.open(s, all, l, at0: at);
   } catch (_) {
     // with no network, a lesson kept on the phone still plays alone
@@ -527,8 +491,10 @@ Future<bool> openOther(BuildContext c, Lesson l) async {
     push(c, ArticlePage(l));
     return true;
   }
-  if (l.isFile) {
-    await launchUrl(Uri.parse(l.telegram), mode: LaunchMode.externalApplication);
+  if (l.isFile || !l.playable) {
+    // a book, or a recording the app cannot reach by itself yet: its own post in the sheikh's channel
+    if (!l.isFile) Store.I.markHeard(l.src);
+    await openLink(c, l.telegram);
     return true;
   }
   return false;
@@ -543,65 +509,54 @@ class ArticlePage extends StatefulWidget {
 }
 
 class _ArticlePageState extends State<ArticlePage> {
-  Map<String, dynamic>? _a;
-  bool _failed = false;
+  static double _size = 17.5;
 
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() => _failed = false);
-    final a = await Library.I.article(widget.l.post);
-    if (!mounted) return;
-    setState(() {
-      _a = a;
-      _failed = a == null;
-    });
-  }
+  void _font(double by) => setState(() => _size = (_size + by).clamp(14, 28));
 
   @override
   Widget build(BuildContext context) {
     final l = widget.l;
-    final text = en('${_a?['text'] ?? ''}');
+    var text = en(Library.I.text(l.post));
+    // the title is written above already
+    final first = text.split('\n').first.trim();
+    if (l.title.isNotEmpty && text.length > first.length + 40 && plain(first).replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '') == plain(l.title).replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '')) {
+      text = text.substring(text.indexOf('\n')).trim();
+    }
+    final fav = Store.I.favLessons.containsKey(l.src);
     return Scaffold(
-      appBar: AppBar(title: Text(l.title.isEmpty ? 'مقال' : l.title, maxLines: 1, overflow: TextOverflow.ellipsis), actions: [
-        if (text.isNotEmpty)
-          IconButton(
-            icon: const Icon(CupertinoIcons.share),
-            onPressed: () => Share.share('$text\n\n${l.telegram}'),
-          ),
+      appBar: AppBar(title: const Text('مقال'), actions: [
+        IconButton(tooltip: 'تصغير الخط', icon: const Icon(CupertinoIcons.minus, size: 20), onPressed: () => _font(-1.5)),
+        IconButton(tooltip: 'تكبير الخط', icon: const Icon(CupertinoIcons.plus, size: 20), onPressed: () => _font(1.5)),
+        const SizedBox(width: 6),
       ]),
-      body: _failed
-          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(CupertinoIcons.wifi_slash, size: 40, color: mutedOf(context)),
-              const SizedBox(height: 10),
-              const Text('تأكد من اتصال الشبكة', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 14),
-              SoftButton(label: 'أعد المحاولة', onTap: _load),
-            ]))
-          : _a == null
-              ? const Center(child: CircularProgressIndicator())
-              : ListView(padding: const EdgeInsets.only(top: 8, bottom: 120), children: [
-                  Sheet(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      if (l.title.isNotEmpty) Text(l.title, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.6, color: toneOf(context))),
-                      if (l.title.isNotEmpty) const SizedBox(height: 10),
-                      SelectableText(text, style: const TextStyle(fontSize: 17, height: 2, fontWeight: FontWeight.w500)),
-                    ]),
-                  ),
-                  const SizedBox(height: 10),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 26),
-                    child: GestureDetector(
-                      onTap: () => launchUrl(Uri.parse(l.telegram), mode: LaunchMode.externalApplication),
-                      child: Text('المصدر: ${_a?['src'] ?? ''}${l.date.isNotEmpty ? '  ·  ${l.date}' : ''}',
-                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: mutedOf(context))),
-                    ),
-                  ),
-                ]),
+      body: ListView(padding: EdgeInsets.only(top: 6, bottom: barRoom(context)), children: [
+        Sheet(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (l.title.isNotEmpty) Text(l.title, style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, height: 1.6, color: toneOf(context))),
+            Text(l.date, style: TextStyle(fontSize: 12.8, color: mutedOf(context))),
+            const SizedBox(height: 12),
+            SelectableText(text, style: TextStyle(fontSize: _size, height: 2, fontWeight: FontWeight.w500)),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(children: [
+            Expanded(child: SoftButton(label: 'مشاركة', icon: CupertinoIcons.share, soft: true, height: 48, onTap: () => Share.share('$text\n\n$kSheikh'))),
+            const SizedBox(width: 10),
+            Expanded(
+              child: SoftButton(
+                label: fav ? 'في المفضلة' : 'المفضلة',
+                icon: fav ? CupertinoIcons.star_fill : CupertinoIcons.star,
+                soft: true,
+                height: 48,
+                onTap: () => setState(() => Store.I.toggleLesson(l.src, l.sid, l.number, l.msg, l.title.isEmpty ? 'مقال' : l.title)),
+              ),
+            ),
+          ]),
+        ),
+      ]),
     );
   }
 }

@@ -61,7 +61,7 @@ class _DevPanelState extends State<DevPanel> {
 
   /// Tries each service the app leans on, and says how long it took.
   bool _checking = false;
-  List<(String, String, bool?)> _checks = [('قائمة الدروس', 'لم تُفحص', null), ('صوت الدروس', 'لم يُفحص', null), ('المساعد', 'لم يُفحص', null), ('الحسابات والرسائل', 'لم تُفحص', null)];
+  List<(String, String, bool?)> _checks = [('قائمة الدروس', 'لم تُفحص', null), ('صوت الدروس', 'لم يُفحص', null), ('الحسابات والرسائل', 'لم تُفحص', null)];
 
   Future<(String, bool)> _try(Future<bool> Function() f) async {
     final t = DateTime.now();
@@ -77,7 +77,7 @@ class _DevPanelState extends State<DevPanel> {
   Future<void> _check() async {
     if (_checking) return;
     setState(() => _checking = true);
-    final a = await _try(() async => (await http.get(Uri.parse('$kApi/index?v=0')).timeout(const Duration(seconds: 25))).statusCode == 200);
+    final a = await _try(() async => (await http.get(Uri.parse('${kData}v.json')).timeout(const Duration(seconds: 25))).statusCode == 200);
     if (mounted) setState(() => _checks[0] = ('قائمة الدروس', a.$1, a.$2));
     final b = await _try(() async {
       final top = (_stats?['top'] as List?) ?? const [];
@@ -87,15 +87,10 @@ class _DevPanelState extends State<DevPanel> {
       return r.statusCode == 206 || r.statusCode == 200;
     });
     if (mounted) setState(() => _checks[1] = ('صوت الدروس', b.$1, b.$2));
-    final c = await _try(() async {
-      final r = await http.post(Uri.parse('$kApi/ask'), headers: {'content-type': 'application/json'}, body: '{"q":"السلام عليكم"}').timeout(const Duration(seconds: 60));
-      return r.statusCode == 200 && r.body.contains('reply');
-    });
-    if (mounted) setState(() => _checks[2] = ('المساعد', c.$1, c.$2));
     final d = await _try(() async => (await Account.I.db.collection('meta').doc('notice').get()).exists || true);
     if (mounted) {
       setState(() {
-        _checks[3] = ('الحسابات والرسائل', d.$1, d.$2);
+        _checks[2] = ('الحسابات والرسائل', d.$1, d.$2);
         _checking = false;
       });
     }
